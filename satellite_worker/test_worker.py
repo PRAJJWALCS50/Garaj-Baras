@@ -52,15 +52,43 @@ def test_classify_rules():
     btd[75, 5] = 6.0                                                # single-pixel speck
     sun = np.full(t108.shape, -50.0)
     out, info = F.classify(t108 - btd, t108, sun, return_info=True)
-    assert info["threshold_method"] == "valley" and 3.75 <= info["btd_threshold_k"] <= 5.0
+    assert info["threshold_method"] == "local-background" and 3.75 <= info["btd_threshold_k"] <= 5.0
     assert (out[15:45, 15:45] == C.FOG).all()
     assert (out[55:58, 5:50] == C.CLEAR).all()
     assert (out[60:70, 60:70] == C.UNKNOWN).all() and out[0, 0] == C.UNKNOWN
     assert out[75, 5] == C.CLEAR                                    # speck removed
     assert (F.classify(t108 - btd, t108, np.full(t108.shape, 10.0)) == C.UNKNOWN).all()
-    # no fog hump (clear night) -> fallback threshold, nothing marked fog
+    # clear night: nothing stands out from the ground -> nothing marked fog
     clear, info = F.classify(t108 - rng.normal(2.2, 0.4, t108.shape), t108, sun, return_info=True)
-    assert info["threshold_method"] == "fallback" and (clear != C.FOG).all()
+    assert (clear != C.FOG).all()
+
+
+def test_warm_clear_background_is_not_fog():
+    """12 Dec 2026 18:15 IST: clear land at 3.5-4.5 K BTD (old fixed 4.25 K -> half of
+    North India 'fog'). Only patches standing ~2 K above that ground are fog."""
+    rng = np.random.default_rng(1)
+    t108 = np.full((120, 120), 286.0, np.float32)
+    btd = rng.normal(4.0, 0.35, t108.shape).astype(np.float32)     # warm clear background
+    btd[50:58, 30:70] = rng.normal(6.7, 0.3, (8, 40))                # Chandpur-like fog streak
+    out, info = F.classify(t108 - btd, t108, np.full(t108.shape, -10.0), return_info=True)
+    assert 3.5 <= info["btd_background_k"] <= 4.5
+    assert (out[51:57, 32:68] == C.FOG).all()
+    assert (out == C.FOG).mean() < 0.05                              # background stays clear
+
+
+def test_cold_deck_and_thin_cirrus_are_unknown():
+    rng = np.random.default_rng(2)
+    t108 = np.full((90, 90), 286.0, np.float32)
+    btd = rng.normal(2.5, 0.3, t108.shape).astype(np.float32)
+    btd[10:30, 10:30] = 6.5
+    t108[10:30, 10:30] = 262.0                      # stands out but cold: cloud deck, not fog
+    t120 = t108.copy()
+    t120[50:70, 50:70] -= 4.0                       # thin ice cloud: big split window
+    btd[50:70, 50:70] = 6.0
+    out = F.classify(t108 - btd, t108, np.full(t108.shape, -40.0), t120=t120)
+    assert (out[12:28, 12:28] == C.UNKNOWN).all()
+    assert (out[52:68, 52:68] == C.UNKNOWN).all()
+    assert (out[75:85, 5:40] == C.CLEAR).all()
 
 
 def test_distance():

@@ -58,13 +58,36 @@ def _valley(vals, edges, search, clamp, fallback):
     return fallback, "fallback"
 
 
+def btd_background(btd, usable):
+    """
+    Night: clear-ground BTD level around every pixel (same shape as btd).
+    Block means (BTD_BG_BLOCK px) -> low percentile in a BTD_BG_WINDOW-block window,
+    so fog covering a good part of the window still does not lift the background.
+    """
+    b = C.BTD_BG_BLOCK
+    h, w = btd.shape
+    hh, ww = -(-h // b), -(-w // b)
+    v = np.full((hh * b, ww * b), np.nan, np.float32)
+    v[:h, :w] = np.where(usable, btd, np.nan)
+    blocks = v.reshape(hh, b, ww, b)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            means = np.nanmean(blocks, axis=(1, 3))
+            bg = ndimage.generic_filter(
+                means, lambda x: np.nanpercentile(x, C.BTD_BG_PERCENTILE) if np.isfinite(x).any() else np.nan,
+                size=C.BTD_BG_WINDOW, mode="constant", cval=np.nan)
+    bg = np.where(np.isfinite(bg), bg, C.BTD_BG_FALLBACK_K)
+    if np.isfinite(v).sum() >= 100:
+        bg = np.minimum(bg, np.nanpercentile(v, 50) + C.BTD_BG_CAP_MARGIN_K)
+    bg = bg.astype(np.float32)
+    return np.repeat(np.repeat(bg, b, axis=0), b, axis=1)[:h, :w]
+
+
 def fog_threshold(btd, usable):
-    """
-    Night: scene-specific BTD threshold (dynamic threshold). Falls back to BTD_FOG_K.
-    Returns (threshold, how) with how in {"valley", "fallback"}.
-    """
-    return _valley(btd[usable], np.arange(0.0, 8.0 + 1e-9, 0.25),
-                   C.BTD_SEARCH_K, C.BTD_CLAMP_K, C.BTD_FOG_K)
+    """Night: per-pixel BTD threshold = local clear ground + BTD_ABOVE_BG_K (min BTD_MIN_K)."""
+    return np.maximum(C.BTD_MIN_K, btd_background(btd, usable) + C.BTD_ABOVE_BG_K)
 
 
 def vis_threshold(refl, usable):
@@ -99,10 +122,11 @@ def clean_mask(fog):
     return out
 
 
-def classify(t039, t108, sun_elev, return_info=False, vis06=None, nir16=None):
+def classify(t039, t108, sun_elev, return_info=False, vis06=None, nir16=None, t120=None):
     """
     Per-pixel fog map. Unknown wins over everything we cannot trust.
-      night (sun <= SUN_ELEV_NIGHT_DEG): BTD = T10.8 - T3.9 above the scene valley
+      night (sun <= SUN_ELEV_NIGHT_DEG): BTD = T10.8 - T3.9 at least BTD_ABOVE_BG_K above
+                                         the local clear ground, warm top, no thin ice cloud
       day   (sun >= SUN_ELEV_DAY_DEG):   bright, smooth, warm-topped, not snow
       dawn/dusk in between, or day without the visible channel: unknown
     """
@@ -116,11 +140,23 @@ def classify(t039, t108, sun_elev, return_info=False, vis06=None, nir16=None):
     out = np.full(t108.shape, C.CLEAR, dtype=np.uint8)
     info = {"day_share": round(float(day.mean()), 3), "night_share": round(float(night.mean()), 3)}
 
-    # night method
-    thr, how = fog_threshold(btd, night & warm)
-    fog_n = clean_mask(np.nan_to_num(btd, nan=-99.0) > thr) & night
-    info.update(btd_threshold_k=round(thr, 2), threshold_method=how)
-    blind = ~night | ~np.isfinite(btd)
+    # night method (Night Microphysics logic: fog stands out from the clear ground)
+    cirrus = np.zeros(t108.shape, bool)
+    if t120 is not None:
+        cirrus = np.nan_to_num(t108 - np.asarray(t120, dtype=np.float32), nan=0.0) > C.SPLIT_CIRRUS_K
+    usable = night & warm & np.isfinite(btd) & ~cirrus
+    thr = fog_threshold(btd, usable)
+    above = np.nan_to_num(btd, nan=-99.0) > thr
+    low_top = t108 >= C.T108_LOW_CLOUD_K
+    fog_n = clean_mask(above & low_top & ~cirrus) & night
+    deck = night & above & ~low_top & ~fog_n           # stands out but cold: cloud deck on top
+    if usable.any():
+        info.update(btd_threshold_k=round(float(np.median(thr[usable])), 2),
+                    btd_background_k=round(float(np.median(thr[usable] - C.BTD_ABOVE_BG_K)), 2))
+    else:
+        info.update(btd_threshold_k=None, btd_background_k=None)
+    info["threshold_method"] = "local-background"
+    blind = ~night | ~np.isfinite(btd) | deck | (night & cirrus)
 
     # day method
     fog_d = np.zeros(t108.shape, bool)
