@@ -445,3 +445,50 @@ def test_daytime_scene_end_to_end(tmp_path, monkeypatch):
     assert man["status"] == "ok" and sc["day_share"] > 0.9 and sc["fog_share"] > 0.05
     z = np.load(tmp_path / sc["path"])
     assert "vis06" in z.files and (z["fog"] == C.FOG).sum() > 1000
+
+
+# ── Nowcast tab: fog section (backend/fog_nowcast.py) ───────────────────────
+@pytest.fixture
+def nowcast(pipeline, monkeypatch):
+    folder, fog_satellite = pipeline
+    import fog_nowcast
+    fog_nowcast = importlib.reload(fog_nowcast)
+    monkeypatch.setattr(fog_nowcast, "FS", fog_satellite)
+    monkeypatch.setattr(fog_nowcast, "datetime", _FrozenDatetime)
+    aifs = {"status": "clear"}
+    monkeypatch.setattr(fog_nowcast.fog_aifs, "route_fog", lambda wps: {
+        "run": {"state": "ok", "run": "2025-01-10T12:00Z"},
+        "points": [{"eta_mins": w["eta_mins"], "status": aifs["status"]} for w in wps]})
+    return fog_nowcast, aifs
+
+
+def test_fog_nowcast_scene_and_slots(nowcast):
+    fog_nowcast, aifs = nowcast
+    inside = fog_nowcast.fog_scene(28.80, 78.12)            # Garhmukteshwar, in the blanket
+    assert inside["state"] == "ok" and inside["in_region"]
+    assert len(inside["history"]) == 3                       # 20:00, 20:30, 21:00 scenes
+    w, h = inside["grid"]["w"], inside["grid"]["h"]
+    import base64
+    assert all(len(base64.b64decode(f["fog"])) == w * h for f in inside["history"])
+    assert len(base64.b64decode(inside["owner"])) == w * h
+    assert [s["slot_mins"] for s in inside["slots"]] == [0, 30, 60, 90, 120]
+    assert inside["slots"][0]["status"] == "fog" and inside["slots"][-1]["status"] == "fog"
+    blanket = max(inside["patches"], key=lambda p: p["area_km2"])
+    assert blanket["status"] == "tracked" and blanket["growth_cph"] > 0
+    assert any(pl["name"] == "Moradabad" for pl in inside["places"])
+
+    # Moradabad: clear now, the growing blanket (~16 km/h) arrives within 2 h
+    mor = fog_nowcast.fog_scene(28.839, 78.773)
+    st = [s["status"] for s in mor["slots"]]
+    assert st[0] == "clear" and "likely" in st
+    first = next(s for s in mor["slots"] if s["status"] == "likely")
+    assert first["why"] == "approaching" and first["arrive_mins"] <= first["slot_mins"]
+
+    # Delhi: far from fog -> clear; the AIFS forecast alone can only say "possible"
+    assert {s["status"] for s in fog_nowcast.fog_scene(28.614, 77.209)["slots"][1:]} <= {"clear"}
+    aifs["status"] = "fog"
+    later = fog_nowcast.fog_scene(28.614, 77.209)["slots"]
+    assert later[0]["status"] == "clear" and {s["status"] for s in later[1:]} == {"possible"}
+
+    out = fog_nowcast.fog_scene(19.07, 72.88)                # Mumbai: outside the grid
+    assert out["in_region"] is False and not out["history"]
