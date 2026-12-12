@@ -507,3 +507,16 @@ def test_route_fog_frames(nowcast):
     newest = np.frombuffer(base64.b64decode(r["frames"][-1]["fog"]), np.uint8).reshape(r["h"], r["w"])
     assert (newest == C.FOG).any()                              # the Garhmukteshwar blanket is inside
     assert fog_nowcast.route_frames(19.0, 19.2, 72.8, 73.0)["state"] == "outside"
+
+
+def test_route_fog_frames_whole_grid(nowcast):
+    """Route map: whole grid, zlib-compressed, so fog fills the map at any zoom."""
+    fog_nowcast, _ = nowcast
+    import base64, zlib
+    r = fog_nowcast.route_frames(0, 0, 0, 0, whole=True)
+    assert r["state"] == "ok" and r["enc"] == "zlib" and len(r["frames"]) == 3
+    grid = json.loads((fog_nowcast.FS._state["manifest"] and json.dumps(fog_nowcast.FS._state["manifest"]["grid"])))
+    (s, w), (n, e) = r["bounds"]
+    assert abs(s - (grid["lat_min"] - grid["res"] / 2)) < 1e-6 and abs(e - (grid["lon_max"] + grid["res"] / 2)) < 1e-6
+    raw = zlib.decompress(base64.b64decode(r["frames"][-1]["fog"]))
+    assert len(raw) == r["w"] * r["h"] and len(r["frames"][-1]["fog"]) < len(raw) / 4

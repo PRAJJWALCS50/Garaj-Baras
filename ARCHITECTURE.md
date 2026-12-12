@@ -639,7 +639,7 @@ reusing any GCP numbers.
 | `/nowcast/radar_scene?lat=&lon=` | GET | v2 animation scene JSON (dBZ history grids + patch motion/decay params) |
 | `/nowcast/forecast_gif?lat=&lon=` | GET | Forecast animation GIF |
 | `/nowcast/forecast_frames?lat=&lon=` | GET | Same as base64 PNG frames for the scrubber |
-| `/fog/satellite/frames?lat_min=&lat_max=&lon_min=&lon_max=&n=3` | GET | Last n satellite fog maps cropped to a route box (+0.35° pad) with Leaflet bounds — the route map's Fog view loops them as an image overlay (`FogFramesOverlay.jsx`) |
+| `/fog/satellite/frames?whole=true&n=3` (or a lat/lon box) | GET | Last n satellite fog maps (whole grid zlib-compressed, or cropped to a box +0.35° pad) with Leaflet bounds — the route map's Fog view loops them as an image overlay (`FogFramesOverlay.jsx`) |
 | `/nowcast/fog_scene?lat=&lon=` | GET | Fog section of the Nowcast tab: last ~6 satellite fog frames (30-min) cropped ±160 km, tracked patches (growth/drift in cells/h), fog slots now..+120 min (satellite tracking + ECMWF AIFS) — `fog_nowcast.py` |
 | `/journey/start` | POST | Register a live journey for the server-side guardian: `{subscription, waypoints:[{lat,lon,cum_km}], speed_kmh}` → `{journey_id}` |
 | `/journey/update` | POST | Re-anchor the guardian's dead-reckoning with real GPS progress: `{journey_id, progress_km, speed_kmh?}` |

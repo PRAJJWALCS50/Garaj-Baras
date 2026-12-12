@@ -38,6 +38,7 @@ import base64
 import io
 import math
 import threading
+import zlib
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
@@ -307,8 +308,15 @@ ROUTE_PAD_DEG = 0.35          # margin around the route box
 ROUTE_MAX_CELLS = 260_000     # refuse silly boxes (whole-region box is ~68k cells)
 
 
-def route_frames(lat_min, lat_max, lon_min, lon_max, n=ROUTE_FRAMES_MAX):
+def _z64(a):
+    """uint8 grid -> zlib -> base64 (fog maps are mostly long runs: ~20x smaller)."""
+    return base64.b64encode(zlib.compress(np.ascontiguousarray(a, dtype=np.uint8).tobytes(), 6)).decode("ascii")
+
+
+def route_frames(lat_min, lat_max, lon_min, lon_max, n=ROUTE_FRAMES_MAX, whole=False):
     """
+    whole=True: ignore the box and return the full satellite grid (the route map
+    then shows fog edge to edge at any zoom); frames are zlib-compressed ("enc": "zlib").
     Last n satellite fog maps (oldest first) cropped to a route's bounding box,
     for the looping fog overlay on the route map. Cells: 0 clear, 1 fog, 2 unknown.
     bounds = outer pixel edges [[south, west], [north, east]] for a Leaflet imageOverlay.
@@ -317,10 +325,13 @@ def route_frames(lat_min, lat_max, lon_min, lon_max, n=ROUTE_FRAMES_MAX):
     m = FS._state["manifest"] or {}
     scene = FS._state["scene"]
     grid = m.get("grid")
-    out = {"state": meta["state"], "frames": [], "bounds": None, "w": 0, "h": 0}
+    out = {"state": meta["state"], "frames": [], "bounds": None, "w": 0, "h": 0, "enc": "zlib" if whole else "raw"}
     if not grid or scene is None:
         return out
     n = max(1, min(int(n), HISTORY_FRAMES))
+    if whole:
+        lat_min, lat_max = grid["lat_min"] + ROUTE_PAD_DEG, grid["lat_max"] - ROUTE_PAD_DEG
+        lon_min, lon_max = grid["lon_min"] + ROUTE_PAD_DEG, grid["lon_max"] - ROUTE_PAD_DEG
     res = grid["res"]
     shape = scene["fog"].shape
     lat0, lat1 = sorted((float(lat_min), float(lat_max)))
@@ -347,7 +358,7 @@ def route_frames(lat_min, lat_max, lon_min, lon_max, n=ROUTE_FRAMES_MAX):
             "time": t.strftime("%Y-%m-%dT%H:%MZ"),
             "time_ist": t.astimezone(IST).strftime("%H:%M"),
             "age_min": round((now - t).total_seconds() / 60),
-            "fog": _b64(fog[r0:r1, c0:c1]),
+            "fog": (_z64 if whole else _b64)(fog[r0:r1, c0:c1]),
         })
     out.update({
         "w": c1 - c0, "h": r1 - r0,
