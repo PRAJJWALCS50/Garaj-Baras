@@ -2191,6 +2191,15 @@ export default function App() {
   const [liveActive, setLiveActive] = useState(false)
   const [livePos, setLivePos] = useState(null)
   const [navWeatherMode, setNavWeatherMode] = useState('rain')
+  // Results map shows ONE weather layer at a time (rain or fog). It follows the
+  // route's main hazard until the user picks a layer themselves.
+  const [mapView, setMapView] = useState('rain')
+  const [mapViewPicked, setMapViewPicked] = useState(false)
+  const [fogSource, setFogSource] = useState('all') // all | satellite | ecmwf
+  function chooseMapView(view) {
+    setMapView(view)
+    setMapViewPicked(true)
+  }
   const sampledRef = useRef([])          // original sampled waypoints (with cumKm)
   const routeLonLatRef = useRef(null)    // ORS geometry ([lon,lat]) for recoloring
   const liveSpeedRef = useRef(null)      // planned avg speed (km/h)
@@ -2374,6 +2383,8 @@ export default function App() {
         rain_speed_kmh: 0, radar_lag_mins: null, radar_freshness: 'pending',
         radar_message: t('Scanning radar…', 'रडार स्कैन हो रहा है…'), route_distance_km: totalKm, waypoints: [], _pending: true,
       })
+      setMapViewPicked(false)
+      setMapView('rain')
       setLoading(false)
       setScanning(true)
 
@@ -2452,7 +2463,7 @@ export default function App() {
   function startNavigation() {
     if (routeCoords.length < 2) return
     setLivePos(null)
-    setNavWeatherMode('rain')
+    setNavWeatherMode(mapView)
     setLiveActive(true)
   }
 
@@ -2501,6 +2512,12 @@ export default function App() {
   }
 
   const hasRain = !!result && (result.rain_waypoints ?? 0) > 0
+
+  // Default layer = the hazard that matters: rain if any, else fog if any, else rain.
+  useEffect(() => {
+    if (!result || result._pending || mapViewPicked) return
+    setMapView(hasRain ? 'rain' : fogInfo.risk ? 'fog' : 'rain')
+  }, [result, hasRain, fogInfo.risk, mapViewPicked])
   const shownDistanceKm = Number.isFinite(Number(routeDistanceKm))
     ? Number(routeDistanceKm)
     : Number.isFinite(Number(result?.route_distance_km))
@@ -2954,6 +2971,11 @@ export default function App() {
                     fogScene={fogScene}
                     fogAifs={aifsFog}
                     aifsRun={aifsRun}
+                    weatherMode={mapView}
+                    onWeatherModeChange={chooseMapView}
+                    fogSource={fogSource}
+                    rainAlert={hasRain}
+                    fogAlert={fogInfo.risk}
                     height="46vh"
                   />
                 </Suspense>
@@ -2987,20 +3009,29 @@ export default function App() {
                 {!result._pending && (
                   <div className="rc-chips">
                     {rainSummary && (
-                      <span className={`rc-chip rc-chip--${rainSummary.tone}`}>
-                        <span aria-hidden>{rainSummary.tone === 'clear' ? '☀' : '🌧'}</span> {rainSummary.text}
-                      </span>
+                      <button type="button" onClick={() => chooseMapView('rain')}
+                        className={`rc-chip rc-chip--wx rc-chip--rain-${rainSummary.tone}${mapView === 'rain' ? ' is-on' : ''}`}
+                        title={t('Show rain on the map', 'नक्शे पर बारिश दिखाएँ')}>
+                        <span aria-hidden>🌧</span>
+                        <span className="rc-chip__kind">{t('Rain', 'बारिश')}</span>
+                        <span>{rainSummary.tone === 'clear' ? t('None on route', 'रास्ते में नहीं') : rainSummary.text}</span>
+                      </button>
                     )}
-                    <span className={`rc-chip rc-chip--${fogInfo.risk ? 'fog' : 'muted'}`}>
-                      <span aria-hidden>🌫</span>{' '}
+                    <button type="button" onClick={() => chooseMapView('fog')}
+                      className={`rc-chip rc-chip--wx rc-chip--fog-${fogInfo.tone}${mapView === 'fog' ? ' is-on' : ''}`}
+                      title={t('Show fog on the map', 'नक्शे पर कोहरा दिखाएँ')}>
+                      <span aria-hidden>🌫</span>
+                      <span className="rc-chip__kind">{t('Fog', 'कोहरा')}</span>
+                      <span>
                       {fogInfo.satZones.length
-                        ? t(`Fog now on ~${Math.round(fogInfo.satZones.reduce((a, z) => a + Math.max(0.5, z.endKm - z.startKm), 0))} km`, `अभी ~${Math.round(fogInfo.satZones.reduce((a, z) => a + Math.max(0.5, z.endKm - z.startKm), 0))} किमी पर कोहरा`)
-                        : fogInfo.aifsFog.length ? t('Fog likely when you pass', 'गुज़रते समय कोहरे की संभावना')
-                        : fogInfo.aifsZones.length ? t('Possible fog on route', 'रास्ते पर कोहरा संभव')
-                        : fogInfo.imdFog.length ? t('IMD fog watch', 'IMD कोहरा सतर्कता')
-                        : fogInfo.checking ? t('Checking fog…', 'कोहरा जाँच रहे हैं…')
-                        : t('No fog expected', 'कोहरे की संभावना नहीं')}
-                    </span>
+                        ? t(`On the road now · ~${Math.round(fogInfo.satZones.reduce((a, z) => a + Math.max(0.5, z.endKm - z.startKm), 0))} km`, `अभी सड़क पर · ~${Math.round(fogInfo.satZones.reduce((a, z) => a + Math.max(0.5, z.endKm - z.startKm), 0))} किमी`)
+                        : fogInfo.aifsFog.length ? t('Likely when you pass', 'गुज़रते समय संभावना')
+                        : fogInfo.aifsZones.length ? t('Possible on route', 'रास्ते पर संभव')
+                        : fogInfo.imdFog.length ? t('IMD watch', 'IMD सतर्कता')
+                        : fogInfo.checking ? t('Checking…', 'जाँच रहे हैं…')
+                        : t('None expected', 'संभावना नहीं')}
+                      </span>
+                    </button>
                     {result.radar_message && <span className="rc-chip rc-chip--muted"><span aria-hidden>📡</span> {result.radar_message}</span>}
                   </div>
                 )}
@@ -3042,13 +3073,15 @@ export default function App() {
                 )}
               </section>
 
-              {/* Fog first when fog is the main hazard on a dry route */}
-              {!result._pending && fogInfo.risk && !hasRain && (
-                <FogRouteCard summary={fogInfo} satScene={fogScene} aifsRun={aifsRun} totalKm={routeDistanceKm} t={t} />
-              )}
-
-              {/* Rain narrative banner */}
+              {/* ── RAIN section (blue) — always first, same shape as the fog section ── */}
               {rainTimeline && !result._pending && (
+                <section className={`raincard raincard--${rainTimeline.tone === 'rain' ? 'rain' : 'clear'}`} aria-label={t('Rain on your route', 'आपके रास्ते पर बारिश')}>
+                <div className="raincard__top">
+                  <span className="raincard__eyebrow"><span aria-hidden>🌧</span> {t('Rain on your route', 'आपके रास्ते पर बारिश')}</span>
+                  <span className={`raincard__badge raincard__badge--${rainTimeline.tone === 'rain' ? 'rain' : 'clear'}`}>
+                    {rainTimeline.tone === 'rain' ? t('Rain ahead', 'आगे बारिश') : t('Clear', 'साफ़')}
+                  </span>
+                </div>
                 <div
                   className={`banner banner--${
                     rainTimeline.tone !== 'rain' ? 'clear'
@@ -3066,27 +3099,33 @@ export default function App() {
                   <p className="banner__head">{rainTimeline.headline}</p>
                   {rainTimeline.secondary && (
                     <p className="banner__sub">
-                      {rainTimeline.tone !== 'rain' && fogInfo.risk
+                      {rainTimeline.tone !== 'rain'
                         ? t('Radar sees no rain on this route.', 'रडार को इस रास्ते पर बारिश नहीं दिखी।')
                         : rainTimeline.secondary}
                     </p>
                   )}
                 </div>
+                {rainTimeline.tone === 'rain' && (
+                  <RainTimelineBar
+                    patches={rainTimeline.patches}
+                    lastEta={rainTimeline.lastEta}
+                    showBreakdown={showBreakdown}
+                    onToggleBreakdown={() => setShowBreakdown((s) => !s)}
+                  />
+                )}
+                {mapView !== 'rain' && (
+                  <button type="button" className="raincard__show" onClick={() => chooseMapView('rain')}>
+                    <span aria-hidden>🌧</span> {t('Show rain on map', 'नक्शे पर बारिश दिखाएँ')}
+                  </button>
+                )}
+                </section>
               )}
 
-              {/* Timeline */}
-              {rainTimeline?.tone === 'rain' && !result._pending && (
-                <RainTimelineBar
-                  patches={rainTimeline.patches}
-                  lastEta={rainTimeline.lastEta}
-                  showBreakdown={showBreakdown}
-                  onToggleBreakdown={() => setShowBreakdown((s) => !s)}
-                />
-              )}
-
-              {/* Fog card in its usual place (after rain) */}
-              {!result._pending && !(fogInfo.risk && !hasRain) && (
-                <FogRouteCard summary={fogInfo} satScene={fogScene} aifsRun={aifsRun} totalKm={routeDistanceKm} t={t} />
+              {/* ── FOG section (grey) ── */}
+              {!result._pending && (
+                <FogRouteCard summary={fogInfo} satScene={fogScene} aifsRun={aifsRun} totalKm={routeDistanceKm} t={t}
+                  fogSource={fogSource} onFogSource={setFogSource}
+                  onShowOnMap={() => chooseMapView('fog')} mapShowsFog={mapView === 'fog'} />
               )}
 
               {/* IMD district warnings on the route */}
@@ -3106,8 +3145,11 @@ export default function App() {
                       livePos={livePos}
                       fog={routeFog}
                       fogScene={fogScene}
-                    fogAifs={aifsFog}
-                    aifsRun={aifsRun}
+                      fogAifs={aifsFog}
+                      aifsRun={aifsRun}
+                      fogSource={fogSource}
+                      rainAlert={hasRain}
+                      fogAlert={fogInfo.risk}
                       weatherMode={navWeatherMode}
                       onWeatherModeChange={setNavWeatherMode}
                     />
@@ -3138,12 +3180,17 @@ export default function App() {
                 />
               )}
 
-              {/* Legend */}
-              <div className="legend">
-                <span className="legend__title">{t('Map colors', 'नक्शे के रंग')}</span>
+              {/* Legend: only the colours of the layer the map is showing */}
+              <div className={`legend legend--${mapView}`}>
+                <span className="legend__title">
+                  {mapView === 'fog' ? t('Map colors · Fog', 'नक्शे के रंग · कोहरा') : t('Map colors · Rain', 'नक्शे के रंग · बारिश')}
+                </span>
                 <div className="legend__chips">
-                  <span className="legend__group">{t('Rain', 'बारिश')}</span>
-                  {[
+                  {(mapView === 'fog' ? [
+                    { cls: 'fog', label: t('Fog', 'कोहरा') },
+                    { cls: 'fogpossible', label: t('Possible / patchy fog', 'संभव / छिटपुट कोहरा') },
+                    { cls: 'fogroad', label: t('No fog', 'कोहरा नहीं') },
+                  ] : [
                     { cls: 'veryheavy', label: t('Very Heavy', 'बहुत तेज़') },
                     { cls: 'heavy',     label: t('Heavy', 'तेज़') },
                     { cls: 'moderate',  label: t('Moderate', 'मध्यम') },
@@ -3151,21 +3198,12 @@ export default function App() {
                     { cls: 'verylight', label: t('Very Light', 'बहुत हल्की') },
                     { cls: 'norain',    label: t('No Rain', 'बारिश नहीं') },
                     { cls: 'unknown',   label: t('Out of radar', 'रडार के बाहर') },
-                  ].map(({ cls, label }) => (
+                  ]).map(({ cls, label }) => (
                     <div key={cls} className="legend__chip">
                       <span className={`legend__swatch legend__swatch--${cls}`} aria-hidden />
                       <span className="legend__text">{label}</span>
                     </div>
                   ))}
-                  <span className="legend__group">{t('Fog', 'कोहरा')}</span>
-                  <div className="legend__chip">
-                    <span className="legend__swatch legend__swatch--fog" aria-hidden />
-                    <span className="legend__text">{t('Fog', 'कोहरा')}</span>
-                  </div>
-                  <div className="legend__chip">
-                    <span className="legend__swatch legend__swatch--fogpossible" aria-hidden />
-                    <span className="legend__text">{t('Possible / patchy fog', 'संभव / छिटपुट कोहरा')}</span>
-                  </div>
                 </div>
               </div>
             </div>
