@@ -67,7 +67,7 @@ function Lane({ label, zones, totalKm, kind }) {
   )
 }
 
-export function FogRouteCard({ summary, satScene, aifsRun, totalKm, t }) {
+export function FogRouteCard({ summary, satScene, aifsRun, totalKm, t, fogSource = 'all', onFogSource, onShowOnMap, mapShowsFog = false }) {
   if (!summary) return null
   const { satZones, aifsZones, aifsFog, imdFog, checking, tone } = summary
   const km = Number(totalKm) > 0 ? Number(totalKm) : Math.max(1, ...[...satZones, ...aifsZones].map((z) => z.endKm))
@@ -159,6 +159,27 @@ export function FogRouteCard({ summary, satScene, aifsRun, totalKm, t }) {
           </li>
         )}
       </ul>
+      <div className="fogcard__map">
+        <span className="fogcard__map-label">{t('On the map', 'नक्शे पर')}</span>
+        <div className="fogcard__sources" role="radiogroup" aria-label={t('Fog source', 'कोहरे का स्रोत')}>
+          {[
+            { id: 'all', label: t('All', 'सभी') },
+            { id: 'satellite', label: t('Satellite · now', 'सैटेलाइट · अभी') },
+            { id: 'ecmwf', label: t('ECMWF · forecast', 'ECMWF · पूर्वानुमान') },
+          ].map((o) => (
+            <button key={o.id} type="button" role="radio" aria-checked={fogSource === o.id}
+              className={`fogcard__source${fogSource === o.id ? ' is-on' : ''}`}
+              onClick={() => { onFogSource?.(o.id); onShowOnMap?.() }}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {!mapShowsFog && onShowOnMap && (
+          <button type="button" className="fogcard__show" onClick={onShowOnMap}>
+            <span aria-hidden>🌫</span> {t('Show fog on map', 'नक्शे पर कोहरा दिखाएँ')}
+          </button>
+        )}
+      </div>
       <div className="fogcard__legend">
         <span><i style={{ background: FOG_COLORS.thick }} /> {t('Fog', 'कोहरा')}</span>
         <span><i style={{ background: FOG_COLORS.fog }} /> {t('Possible / patchy', 'संभव / छिटपुट')}</span>

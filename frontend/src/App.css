@@ -3233,8 +3233,8 @@
 
 /* ── Fog ─────────────────────────────────────────────────────────────── */
 .legend__swatch--fog {
-  background: repeating-linear-gradient(90deg, #E2E8F0 0 3px, transparent 3px 7px);
-  opacity: 0.8;
+  background: #E5E7EB;
+  box-shadow: 0 0 0 3px rgba(203, 213, 225, 0.28);
 }
 .fog-banner {
   display: flex;
@@ -3874,9 +3874,9 @@ button.nav-chip { cursor: pointer; }
 
 /* ── Fog on your route card ──────────────────────────────────────────── */
 .status-pill--fog {
-  background: rgba(196, 181, 253, 0.12);
-  border: 1px solid rgba(196, 181, 253, 0.36);
-  color: #DDD6FE;
+  background: rgba(203, 213, 225, 0.12);
+  border: 1px solid rgba(203, 213, 225, 0.38);
+  color: #E5E7EB;
 }
 .fogcard {
   position: relative;
@@ -3884,11 +3884,11 @@ button.nav-chip { cursor: pointer; }
   padding: 16px 18px 14px;
   border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(196, 181, 253, 0.22);
+  border: 1px solid rgba(203, 213, 225, 0.22);
   background:
     radial-gradient(120% 80% at 100% 0%, rgba(226, 232, 240, 0.10), transparent 60%),
-    linear-gradient(160deg, rgba(71, 85, 105, 0.28), rgba(30, 27, 75, 0.30));
-  box-shadow: inset 4px 0 0 rgba(196, 181, 253, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    linear-gradient(160deg, rgba(71, 85, 105, 0.30), rgba(30, 41, 59, 0.40));
+  box-shadow: inset 4px 0 0 rgba(203, 213, 225, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   color: #E2E8F0;
 }
 /* slow drifting haze so the card reads as "fog" at a glance */
@@ -3898,7 +3898,7 @@ button.nav-chip { cursor: pointer; }
   inset: -40% -60%;
   background:
     radial-gradient(40% 30% at 30% 40%, rgba(226, 232, 240, 0.07), transparent 70%),
-    radial-gradient(35% 25% at 70% 60%, rgba(196, 181, 253, 0.06), transparent 70%);
+    radial-gradient(35% 25% at 70% 60%, rgba(203, 213, 225, 0.06), transparent 70%);
   animation: fogcard-drift 18s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -3909,17 +3909,17 @@ button.nav-chip { cursor: pointer; }
   border-color: rgba(148, 163, 184, 0.20);
   box-shadow: inset 4px 0 0 rgba(148, 163, 184, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
-.fogcard--watch { box-shadow: inset 4px 0 0 rgba(242, 135, 5, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.fogcard--watch { box-shadow: inset 4px 0 0 rgba(156, 163, 175, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
 .fogcard__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fogcard__eyebrow {
-  font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #C4B5FD;
+  font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #D1D5DB;
 }
 .fogcard__badge {
   padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: 0.8px;
   text-transform: uppercase; border: 1px solid rgba(203, 213, 225, 0.3); color: #CBD5E1;
 }
 .fogcard__badge--fog { background: rgba(226, 232, 240, 0.16); border-color: rgba(226, 232, 240, 0.5); color: #F8FAFC; }
-.fogcard__badge--watch { background: rgba(242, 135, 5, 0.14); border-color: rgba(242, 135, 5, 0.45); color: #FDBA74; }
+.fogcard__badge--watch { background: rgba(156, 163, 175, 0.16); border-color: rgba(156, 163, 175, 0.5); color: #E5E7EB; }
 .fogcard__head {
   margin-top: 10px;
   font-family: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -3957,4 +3957,109 @@ button.nav-chip { cursor: pointer; }
   display: inline-block; width: 18px; height: 6px; border-radius: 999px; margin-right: 5px; vertical-align: middle;
 }
 .legend__group { width: 100%; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #64748B; margin-top: 4px; }
-.legend__swatch--fogpossible { background: repeating-linear-gradient(90deg, #A5B4FC 0 3px, transparent 3px 7px); opacity: 0.9; }
+.legend__swatch--fogpossible { background: repeating-linear-gradient(90deg, #9CA3AF 0 4px, transparent 4px 7px); box-shadow: 0 0 0 3px rgba(203, 213, 225, 0.22); }
+.legend__swatch--fogroad { background: #475569; }
+
+/* ── Rain vs fog: kept visually apart everywhere ────────────────────────
+   Rain = blue family (#38BDF8…), fog = neutral grey family (#E5E7EB/#9CA3AF). */
+
+/* map: one-layer switch */
+.weather-switch {
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 16, 32, 0.88);
+  backdrop-filter: blur(8px);
+}
+.weather-switch__btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.5);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.weather-switch__btn--rain.is-on { background: rgba(14, 165, 233, 0.22); border-color: rgba(56, 189, 248, 0.6); color: #E0F2FE; }
+.weather-switch__btn--fog.is-on { background: rgba(203, 213, 225, 0.18); border-color: rgba(229, 231, 235, 0.6); color: #F9FAFB; }
+.weather-switch__btn:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; }
+.weather-switch__dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FBBF24;
+}
+.map-layers--nav .weather-switch { padding: 4px; }
+.map-layers--nav .weather-switch__btn { padding: 10px; font-size: 18px; }
+.map-layers--nav .weather-switch__btn > span + span { display: none; }
+
+/* route card chips: labelled "Rain …" / "Fog …", tap to switch the map */
+.rc-chip--wx { cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; }
+.rc-chip__kind { font-weight: 900; letter-spacing: 0.02em; }
+.rc-chip__kind::after { content: ' ·'; font-weight: 700; opacity: 0.6; }
+.rc-chip--rain-clear { background: rgba(14, 165, 233, 0.08); color: #BAE6FD; border-color: rgba(56, 189, 248, 0.25); }
+.rc-chip--rain-rain { background: rgba(14, 165, 233, 0.20); color: #E0F2FE; border-color: rgba(56, 189, 248, 0.55); }
+.rc-chip--fog-clear { background: rgba(203, 213, 225, 0.06); color: #CBD5E1; border-color: rgba(203, 213, 225, 0.2); }
+.rc-chip--fog-watch, .rc-chip--fog-fog { background: rgba(203, 213, 225, 0.16); color: #F3F4F6; border-color: rgba(229, 231, 235, 0.5); }
+.rc-chip--wx.is-on { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); }
+
+/* rain section card: same frame as the fog card, blue instead of grey */
+.raincard {
+  margin: 14px 16px 0;
+  padding: 16px 18px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: linear-gradient(160deg, rgba(14, 165, 233, 0.14), rgba(30, 58, 138, 0.20));
+  box-shadow: inset 4px 0 0 rgba(56, 189, 248, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #E0F2FE;
+}
+.raincard--clear { border-color: rgba(56, 189, 248, 0.16); box-shadow: inset 4px 0 0 rgba(56, 189, 248, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.raincard__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.raincard__eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #7DD3FC; }
+.raincard__badge { padding: 3px 9px; border-radius: 999px; border: 1px solid; font-size: 11px; font-weight: 800; }
+.raincard__badge--rain { background: rgba(14, 165, 233, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #E0F2FE; }
+.raincard__badge--clear { background: rgba(14, 165, 233, 0.08); border-color: rgba(56, 189, 248, 0.3); color: #BAE6FD; }
+.raincard .banner { margin: 8px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.raincard .banner__head { color: #F0F9FF; }
+.raincard > :not(.raincard__top):not(.banner):not(.raincard__show) { margin-left: 0; margin-right: 0; }
+.raincard__show, .fogcard__show {
+  margin-top: 12px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.raincard__show { border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(14, 165, 233, 0.14); color: #E0F2FE; }
+.fogcard__show { border: 1px solid rgba(229, 231, 235, 0.45); background: rgba(203, 213, 225, 0.12); color: #F3F4F6; }
+
+/* fog source picker lives in the fog card now (not on the map) */
+.fogcard__map { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fogcard__map-label { font-size: 11px; font-weight: 700; color: #94A3B8; }
+.fogcard__sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.fogcard__source {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 213, 225, 0.22);
+  background: rgba(15, 23, 42, 0.4);
+  color: #CBD5E1;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fogcard__source.is-on { background: rgba(229, 231, 235, 0.18); border-color: rgba(229, 231, 235, 0.6); color: #F9FAFB; }
+.fogcard__map .fogcard__show { margin-top: 0; }

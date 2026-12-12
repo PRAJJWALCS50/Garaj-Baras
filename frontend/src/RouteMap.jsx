@@ -4,7 +4,7 @@ import 'leaflet-rotate'
 import { MapContainer, Marker, Popup, Polyline, TileLayer } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useT, tr } from './i18n'
-import { FOG_COLORS, aifsNote, fogZones, satelliteNote } from './fog'
+import { FOG_COLORS, fogZones } from './fog'
 import { baseTiles } from './mapTiles'
 
 // Localize a backend rain-intensity label for display.
@@ -192,23 +192,29 @@ export default function RouteMap({
   onStopDetails,
   livePos,          // {lat, lon, heading} while a live journey is running, else null
   fog,              // [{cumKm, visM, level}] from fog.js, or null
-  fogScene = null,  // satellite scene state from /fog/satellite (time, daytime/stale)
   fogAifs = null,   // ECMWF AIFS fog points from /fog/aifs, or null while checking
-  aifsRun = null,   // AIFS run state (run time, age, ok/stale/no_data)
   navMode = false,  // full-screen turn-by-turn map (heading-up, follow-me)
-  weatherMode = null, // controlled rain/fog mode in navigation
+  weatherMode = null, // 'rain' | 'fog': which weather layer the map shows (one at a time)
   onWeatherModeChange,
+  fogSource = 'all',  // all | satellite | ecmwf: chosen in the fog card, drawn here
+  fogAlert = false,   // fog risk on the route: badge on the Fog tab while Rain is shown
+  rainAlert = false,  // rain on the route: badge on the Rain tab while Fog is shown
   height = '320px', // non-nav map height
 }) {
   const t = useT()
   const [mapRef, setMapRef] = useState(null)
   const isLive = !!livePos
-  const [rainLayerOn, setRainLayerOn] = useState(true)
-  const [fogLayerOn, setFogLayerOn] = useState(true)
-  const [fogOptionsOpen, setFogOptionsOpen] = useState(false)
-  const [fogSource, setFogSource] = useState('all') // all (both) | satellite (now) | ecmwf (AIFS forecast) | general-model (soon)
-  const showRain = navMode ? weatherMode !== 'fog' : rainLayerOn
-  const showFog = navMode ? weatherMode === 'fog' : fogLayerOn
+  // Rain and fog are never drawn together: one switch picks the layer.
+  const [ownMode, setOwnMode] = useState('rain')
+  const mode = weatherMode || ownMode
+  const showRain = mode !== 'fog'
+  const showFog = mode === 'fog'
+  function pickMode(next) {
+    setActiveStop(null)
+    setActiveSeg?.(null)
+    if (onWeatherModeChange) onWeatherModeChange(next)
+    else setOwnMode(next)
+  }
   const [headingUp, setHeadingUp] = useState(true)
   const [bearingDeg, setBearingDeg] = useState(0)
 
@@ -411,26 +417,6 @@ export default function RouteMap({
     return []
   }, [fog, fogAifs, fogSource, routeCoords, routeCumKm])
 
-  const satCount = fogLines.filter((z) => z.kind === 'sat').length
-  const aifsCount = fogLines.filter((z) => z.kind === 'aifs').length
-  const fogStatusText = fogSource === 'all'
-    ? (fog == null || fogAifs == null
-      ? t('Checking fog…', 'कोहरा जाँच रहे हैं…')
-      : satCount || aifsCount
-        ? [satCount && t(`Satellite: fog now on ${satCount} stretch(es)`, `सैटेलाइट: अभी ${satCount} हिस्सों पर कोहरा`),
-           aifsCount && t(`ECMWF: fog risk on ${aifsCount} stretch(es) when you pass`, `ECMWF: गुज़रते समय ${aifsCount} हिस्सों पर खतरा`)]
-            .filter(Boolean).join(' · ')
-        : t('No fog now or when you pass', 'न अभी कोहरा, न गुज़रते समय'))
-    : fogSource === 'ecmwf'
-    ? (fogAifs == null ? t('Checking fog…', 'कोहरा जाँच रहे हैं…') : aifsNote(aifsRun, fogAifs, t, fogLines.length))
-    : fogSource !== 'satellite'
-    ? t('Coming soon', 'जल्द आ रहा है')
-    : fog == null
-      ? t('Checking fog…', 'कोहरा जाँच रहे हैं…')
-      : fogLines.length
-        ? t(`Fog on ${fogLines.length} stretch(es)`, `${fogLines.length} हिस्सों पर कोहरा`)
-        : satelliteNote(fogScene, fog, t) || t('No fog seen by satellite', 'सैटेलाइट को कोहरा नहीं दिखा')
-
   const heading = Number(livePos?.heading)
   const arrowIcon = useMemo(
     () => navArrowIcon(Number.isFinite(heading) ? Math.round((heading + bearingDeg) % 360) : 0),
@@ -503,7 +489,8 @@ export default function RouteMap({
             {/* Route = white line with a dark outline; the rain-coded segments on top are the star */}
             <Polyline positions={routeCoords} color="#FFFFFF" weight={navMode ? 24 : 16} opacity={0.10} interactive={false} />
             <Polyline positions={routeCoords} color="#0B1220" weight={navMode ? 13 : 9} opacity={0.9} interactive={false} />
-            <Polyline positions={routeCoords} color="#FFFFFF" weight={navMode ? 9 : 6} opacity={1} interactive={false} />
+            {/* Fog view dims the road to slate so the grey fog band is the only bright thing */}
+            <Polyline positions={routeCoords} color={showFog ? '#475569' : '#FFFFFF'} weight={navMode ? 9 : 6} opacity={1} interactive={false} />
           </>
         )}
 
@@ -519,15 +506,26 @@ export default function RouteMap({
             />
           ))}
 
-        {/* Fog layer: dashed haze over low-visibility stretches */}
+        {/* Fog layer: a soft grey haze band around the road; solid core = fog, dashed core = possible */}
+        {showFog && fogLines.map((z, i) => (
+          <Polyline
+            key={`fog-halo-${i}`}
+            positions={z.positions}
+            color="#CBD5E1"
+            weight={navMode ? 30 : 24}
+            opacity={z.level === 'fog' ? 0.14 : 0.24}
+            lineCap="round"
+            interactive={false}
+          />
+        ))}
         {showFog && fogLines.map((z, i) => (
           <Polyline
             key={`fog-${i}`}
             positions={z.positions}
-            color={FOG_COLORS[z.level] || '#CBD5E1'}
-            weight={navMode ? 18 : 14}
-            opacity={z.kind === 'aifs' ? 0.6 : 0.5}
-            dashArray={z.kind === 'aifs' ? '1 14' : '2 10'}
+            color={FOG_COLORS[z.level] || FOG_COLORS.fog}
+            weight={navMode ? 10 : 7}
+            opacity={0.95}
+            dashArray={z.level === 'fog' ? '6 8' : null}
             lineCap="round"
             interactive={false}
           />
@@ -648,64 +646,24 @@ export default function RouteMap({
 
       {/* Navigation selects one weather view; the results map keeps independent overlays. */}
       <div className={`map-layers${navMode ? ' map-layers--nav' : ''}`}>
-        <button
-          type="button"
-          className={`map-layer-btn${showRain ? ' is-on' : ''}`}
-          onClick={() => {
-            setFogOptionsOpen(false)
-            if (navMode) onWeatherModeChange?.('rain')
-            else setRainLayerOn((v) => !v)
-          }}
-          aria-pressed={showRain}
-          title={t('Rain forecast coloring', 'बारिश पूर्वानुमान रंग')}
-        >
-          🌧 <span>{t('Rain', 'बारिश')}</span>
-        </button>
-        <div className="fog-control">
-          <button
-            type="button"
-            className={`map-layer-btn${showFog ? ' is-on' : ''}`}
-            onClick={() => {
-              setFogOptionsOpen((open) => !open)
-            }}
-            aria-expanded={fogOptionsOpen}
-            aria-label={t('Fog sources', 'कोहरे के स्रोत')}
-            title={t('Fog / low visibility', 'कोहरा / कम दृश्यता')}
-          >
-            🌫 <span>{t('Fog', 'कोहरा')}</span>
-          </button>
-          {fogOptionsOpen && (
-            <div className="fog-options" role="group" aria-label={t('Fog source', 'कोहरे का स्रोत')}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setFogOptionsOpen(false)
-                  event.currentTarget.parentElement.querySelector('button').focus()
-                }
-              }}>
-              <span className="fog-options__title">{t('Fog', 'कोहरा')}</span>
-              {[
-                { id: 'all', label: t('All sources', 'सभी स्रोत') },
-                { id: 'satellite', label: t('Satellite · now', 'सैटेलाइट · अभी') },
-                { id: 'ecmwf', label: t('ECMWF · forecast', 'ECMWF · पूर्वानुमान') },
-                { id: 'general-model', label: t('General Model', 'सामान्य मॉडल') },
-              ].map((source) => (
-                <button type="button" key={source.id}
-                  className={`fog-options__button${fogSource === source.id ? ' is-selected' : ''}`}
-                  aria-pressed={fogSource === source.id}
-                  onClick={() => {
-                    setFogSource(source.id)
-                    setActiveStop(null)
-                    setActiveSeg?.(null)
-                    if (navMode) onWeatherModeChange?.('fog')
-                    else setFogLayerOn(true)
-                  }}>
-                  {source.label}
-                  {fogSource === source.id && <span aria-hidden>✓</span>}
-                </button>
-              ))}
-              {fogSource && <p className="fog-options__status" role="status">{fogStatusText}</p>}
-            </div>
-          )}
+        <div className="weather-switch" role="radiogroup" aria-label={t('Map layer', 'नक्शे की परत')}>
+          {[
+            { id: 'rain', icon: '🌧', label: t('Rain', 'बारिश'), alert: rainAlert },
+            { id: 'fog', icon: '🌫', label: t('Fog', 'कोहरा'), alert: fogAlert },
+          ].map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === o.id}
+              className={`weather-switch__btn weather-switch__btn--${o.id}${mode === o.id ? ' is-on' : ''}`}
+              onClick={() => pickMode(o.id)}
+              title={o.id === 'rain' ? t('Show rain on the route', 'रास्ते पर बारिश दिखाएँ') : t('Show fog on the route', 'रास्ते पर कोहरा दिखाएँ')}
+            >
+              <span aria-hidden>{o.icon}</span> <span>{o.label}</span>
+              {o.alert && mode !== o.id && <span className="weather-switch__dot" aria-label={t('alert', 'चेतावनी')} />}
+            </button>
+          ))}
         </div>
         {navMode && (
           <button type="button" className="map-layer-btn" onClick={showOverview} title={t('See the whole route', 'पूरा रास्ता देखें')}>

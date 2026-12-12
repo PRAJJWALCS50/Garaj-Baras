@@ -18,10 +18,11 @@ export function fogLevel(visM) {
   return null
 }
 
+// Fog is always neutral grey (never blue/purple), so it can't be read as rain.
 export const FOG_COLORS = {
-  dense: '#F1F5F9',
-  thick: '#E2E8F0',   // fog (satellite sees it / AIFS: fog)
-  fog: '#A5B4FC',     // possible / patchy / approaching (soft lavender haze)
+  dense: '#F8FAFC',
+  thick: '#E5E7EB',   // fog (satellite sees it / AIFS: fog)
+  fog: '#9CA3AF',     // possible / patchy / approaching (mid grey, drawn dashed)
 }
 
 // ── Satellite fog (Meteosat-9 night fog maps via the backend) ─────────────────

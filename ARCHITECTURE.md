@@ -95,7 +95,7 @@ Garaj Baras/
 │   └── debug_*.png, *_verify*.png ← throwaway debug images (ignore)
 ├── frontend/
 │   ├── src/App.jsx              ← ~1900 lines; entire app UI: tabs, route page, nowcast page, chat page
-│   ├── src/RouteMap.jsx         ← lazy-loaded Leaflet map: colored route segments + animated journey car + rain toggle + Satellite/ECMWF/General Model fog chooser; `navMode` = full-screen heading-up nav map (leaflet-rotate)
+│   ├── src/RouteMap.jsx         ← lazy-loaded Leaflet map: one weather layer at a time via a Rain | Fog switch (rain = coloured segments, fog = grey haze band on a slate road; fog source comes from the fog card) + animated journey car; `navMode` = full-screen heading-up nav map (leaflet-rotate)
 │   ├── src/LiveJourney.jsx      ← navigation UI: GPS tracking, ORS turn-by-turn card, speed/ETA bar, rain + fog chips, 5-min radar re-sync, journey-guardian registration
 │   ├── src/fog.js               ← fog zone helpers + `fetchSatelliteFog` (POST /fog/satellite) + `satelliteNote`; legacy Open-Meteo fetch helper unused
 │   ├── src/imdWarnings.js       ← POST waypoints to `/imd_warnings/route` (optional, failures silent)
