@@ -3012,6 +3012,7 @@ export default function App() {
                     aifsRun={aifsRun}
                     weatherMode={mapView}
                     onWeatherModeChange={chooseMapView}
+                    apiBase={API_BASE}
                     fogSource={fogSource}
                     rainAlert={hasRain}
                     fogAlert={fogInfo.risk}
