@@ -33,6 +33,7 @@ import journeys  # type: ignore
 import imd_warnings  # type: ignore
 import fog_satellite  # type: ignore
 import fog_aifs  # type: ignore
+import fog_nowcast  # type: ignore
 import accounts  # type: ignore
 from auth import get_current_user, get_optional_user  # type: ignore
 from patches import (  # type: ignore
@@ -2949,6 +2950,18 @@ def fog_satellite_route(payload: PredictWaypointsRequest):
     except Exception as e:
         traceback.print_exc()
         return {"scene": {"state": "no_data", "error": str(e)}, "points": []}
+
+
+@app.get("/nowcast/fog_scene")
+def nowcast_fog_scene(lat: float, lon: float):
+    """Fog nowcast for one place (Nowcast tab, fog section): recent satellite fog
+    frames around the place, tracked fog patches with growth/drift, and fog
+    slots now..+120 min (satellite tracking + ECMWF AIFS). Never fails the caller."""
+    try:
+        return fog_nowcast.fog_scene(lat, lon)
+    except Exception as e:
+        traceback.print_exc()
+        return {"state": "no_data", "error": str(e), "history": [], "slots": [], "patches": [], "places": []}
 
 
 @app.get("/fog/satellite/status")

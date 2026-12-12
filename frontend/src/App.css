@@ -4063,3 +4063,30 @@ button.nav-chip { cursor: pointer; }
 }
 .fogcard__source.is-on { background: rgba(229, 231, 235, 0.18); border-color: rgba(229, 231, 235, 0.6); color: #F9FAFB; }
 .fogcard__map .fogcard__show { margin-top: 0; }
+
+/* ── Nowcast tab: two separate sections, rain (blue) then fog (grey) ───── */
+.nc-section { margin-top: 16px; padding: 14px 14px 12px; border-radius: 18px; }
+.nc-section--rain {
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: linear-gradient(160deg, rgba(14, 165, 233, 0.08), rgba(30, 58, 138, 0.12));
+  box-shadow: inset 4px 0 0 rgba(56, 189, 248, 0.6);
+}
+.nc-section.nc-section--fog { margin: 18px 0 0; }
+.nc-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.nc-section__title { font-size: 13px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
+.nc-section--rain .nc-section__title { color: #7DD3FC; }
+.nc-section--fog .nc-section__title { color: #E5E7EB; }
+.nc-section__meta { font-size: 11px; color: #94A3B8; }
+.nc-section .banner { margin-left: 0; margin-right: 0; }
+.fog-nc-summary { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #F3F4F6; }
+.fog-slot.nc-slot--rain, .fog-slot { position: relative; }
+.fog-slot .nc-slot__seg--filled { background: #D1D5DB; }
+.fog-slot--fog { border-color: rgba(229, 231, 235, 0.55); background: rgba(203, 213, 225, 0.16); }
+.fog-slot--likely { border-color: rgba(229, 231, 235, 0.4); background: rgba(203, 213, 225, 0.11); }
+.fog-slot--possible { border-color: rgba(156, 163, 175, 0.4); border-style: dashed; }
+.fog-slot--unknown { opacity: 0.7; }
+.fog-why { font-size: 10.5px; font-weight: 700; color: #CBD5E1; opacity: 0.85; }
+.fog-forecast-card { border-color: rgba(203, 213, 225, 0.2); }
+.fog-stage .rsp-canvas { background: #08101f; }
+.fog-slot .nc-slot__prob { color: #E5E7EB; }
+.fog-slot .nc-slot__prob--clear { color: #64748B; }

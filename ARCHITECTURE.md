@@ -73,6 +73,7 @@ Garaj Baras/
 │   ├── fog_satellite.py         ← satellite fog per waypoint from the precomputed Meteosat-9 scene (Supabase Storage)
 │   ├── fog_aifs.py              ← ECMWF AIFS fog forecast per waypoint at arrival time (precomputed run, Supabase Storage)
 │   ├── nowcast.py               ← 8-slot point forecast engine (compute_nowcast_slots)
+│   ├── fog_nowcast.py           ← Nowcast-tab fog section: satellite fog history + patch projection + AIFS slots
 │   ├── forecast_gif.py          ← renders the forecast animation (GIF + frame payloads)
 │   ├── db.py                    ← DB backend switch: Postgres when DATABASE_URL is set (prod), else SQLite
 │   ├── auth.py                  ← Supabase Auth JWT verification (get_current_user/get_optional_user deps)
@@ -638,6 +639,7 @@ reusing any GCP numbers.
 | `/nowcast/radar_scene?lat=&lon=` | GET | v2 animation scene JSON (dBZ history grids + patch motion/decay params) |
 | `/nowcast/forecast_gif?lat=&lon=` | GET | Forecast animation GIF |
 | `/nowcast/forecast_frames?lat=&lon=` | GET | Same as base64 PNG frames for the scrubber |
+| `/nowcast/fog_scene?lat=&lon=` | GET | Fog section of the Nowcast tab: last ~6 satellite fog frames (30-min) cropped ±160 km, tracked patches (growth/drift in cells/h), fog slots now..+120 min (satellite tracking + ECMWF AIFS) — `fog_nowcast.py` |
 | `/journey/start` | POST | Register a live journey for the server-side guardian: `{subscription, waypoints:[{lat,lon,cum_km}], speed_kmh}` → `{journey_id}` |
 | `/journey/update` | POST | Re-anchor the guardian's dead-reckoning with real GPS progress: `{journey_id, progress_km, speed_kmh?}` |
 | `/journey/end` | POST | Deactivate a journey (explicit end or arrival) |
@@ -775,6 +777,7 @@ Single-page React app, all UI in **App.jsx** (~1900 lines), three tabs
   screen is off. The nav map shows a direction arrow with follow mode (pan
   pauses on drag; Re-center button). Note: RouteMap gets its Leaflet map via
   `ref={setMapRef}` — react-leaflet v5 has no `whenCreated`.
+- **Nowcast tab has two separate sections:** 🌧 **Rain** (radar, below) and, under it, 🌫 **Fog** (`FogNowcast.jsx` → `/nowcast/fog_scene`): fog slots now/+30/+60/+90/+120 (fog | likely | possible | clear | unknown, with reason: seen now / patch approaching / forming nearby / ECMWF forecast) and `FogScenePlayer` — replays the observed satellite fog frames, then projects each tracked patch (grow/shrink about its centroid + drift), the same rule the slots use. Fog is grey-white, never a rain colour.
 - **Nowcast tab:** location search or geolocation → `NowcastSlots` (8 slot
   cards with probability bars), `RadarScenePlayer` (canvas player over
   `/nowcast/radar_scene`; `ForecastRadarPlayer` remains as unused fallback),

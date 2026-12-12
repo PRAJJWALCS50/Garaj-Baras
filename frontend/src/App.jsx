@@ -13,6 +13,7 @@ import { hasPushSupport, publicKeyBytes, subscriptionMatchesKey, activePushRegis
 import SavedMenu from './SavedMenu'
 import Onboarding, { ONBOARDING_KEY } from './Onboarding'
 import { useT, tr, LangToggle } from './i18n'
+import FogNowcastSection from './FogNowcast'
 
 const API_BASE = import.meta.env.DEV
   ? 'http://127.0.0.1:8000'
@@ -1655,6 +1656,7 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
   const [ncScanStatus, setNcScanStatus] = useState('')
   const [radarDown, setRadarDown] = useState(false)
   const [forecastGif, setForecastGif] = useState(null)  // { url, loading }
+  const [fogReq, setFogReq] = useState(null)            // { lat, lon, requestId } for the fog section
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMsg, setRefreshMsg] = useState('')      // one-shot "new frame" / "already latest"
   const [cooldownLeft, setCooldownLeft] = useState(0)   // seconds until button re-enables
@@ -1721,6 +1723,7 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
     setNcLoading(true)
     setNcResult(null)
     setForecastGif(null)
+    setFogReq(null)
     setRefreshMsg('')
     setNcScanStatus(t('Scanning radar…', 'रडार स्कैन हो रहा है…'))
     try {
@@ -1731,6 +1734,7 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
         (msg) => setNcScanStatus(msg),
       )
       setNcResult(res.data)
+      setFogReq({ lat: ncLat, lon: ncLon, requestId: Date.now() })
       if (res.data?.in_radar_bounds) {
         setForecastGif({ lat: ncLat, lon: ncLon, requestId: Date.now() })
       }
@@ -1944,6 +1948,12 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
 
       {ncResult && !ncLoading && (
         <div className="nc-results">
+          {/* ── RAIN section (radar) ── */}
+          <section className="nc-section nc-section--rain" aria-label={t('Rain nowcast', 'बारिश पूर्वानुमान')}>
+          <div className="nc-section__head">
+            <span className="nc-section__title"><span aria-hidden>🌧</span> {t('Rain · next 2 hours', 'बारिश · अगले 2 घंटे')}</span>
+            <span className="nc-section__meta">{t('IMD radar', 'IMD रडार')}</span>
+          </div>
 
           {!ncResult.in_radar_bounds ? (
             <div className="banner banner--dying">
@@ -1990,6 +2000,12 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
                 </div>
               )}
             </>
+          )}
+          </section>
+
+          {/* ── FOG section (satellite) - separate, below rain ── */}
+          {fogReq && (
+            <FogNowcastSection lat={fogReq.lat} lon={fogReq.lon} requestId={fogReq.requestId} apiBase={API_BASE} />
           )}
         </div>
       )}
