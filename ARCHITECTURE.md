@@ -536,9 +536,9 @@ Warning, 2 orange Alert, 3 yellow Watch, 4 green none). The official
 IMD radar can't see fog, so fog comes from Meteosat-9 (EUMETSAT, Indian Ocean
 coverage) images, day and night. **All heavy work happens outside Render:** the
 `fog_satellite.yml` GitHub Action runs `satellite_worker/run.py` every 30 min
-around the clock; it downloads the newest scan, keeps the 0.6/1.6/3.9/10.8 µm channels on a 0.05°
-grid over 72–89°E, 23–33°N, classifies each pixel by its own sun angle — night (sun ≤ −3°): fog = T10.8−T3.9 above a per-scene threshold = valley of
-the BTD histogram, clamped 3.75–5.0 K, then speckle removal; warm top; day (sun ≥ 8°): fog = sun-corrected VIS0.6 reflectance above a per-scene valley (clamp 0.25–0.42) AND T10.8 ≥ 268 K AND smooth 3×3 texture AND not snow (NDSI from 1.6 µm), bright cold/lumpy cloud → unknown; dawn/dusk (−3°…8°) → unknown; T10.8 < 255 K → unknown), computes distance-to-fog,
+around the clock; it downloads the newest scan, keeps the 0.6/1.6/3.9/10.8/12.0 µm channels on a 0.05°
+grid over 72–89°E, 23–33°N, classifies each pixel by its own sun angle — night (sun ≤ −3°, Night Microphysics logic): fog = T10.8−T3.9 at least 2 K above the local clear ground
+(25th percentile of block means in a ~300 km window, capped at scene median + 0.5 K; min 3.75 K) AND T10.8 ≥ 268 K, then speckle removal; standing-out but colder top or T10.8−T12.0 > 3 K (thin ice cloud) → unknown; day (sun ≥ 8°): fog = sun-corrected VIS0.6 reflectance above a per-scene valley (clamp 0.25–0.42) AND T10.8 ≥ 268 K AND smooth 3×3 texture AND not snow (NDSI from 1.6 µm), bright cold/lumpy cloud → unknown; dawn/dusk (−3°…8°) → unknown; T10.8 < 255 K → unknown), computes distance-to-fog,
 splits fog into **patches** (touching pixels) and tracks them against the
 previous scene by pixel overlap (born / tracked / merged / split / untracked,
 persistent ids, growth = equivalent-radius change, drift = centre movement; new

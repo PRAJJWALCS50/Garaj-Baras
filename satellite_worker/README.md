@@ -7,7 +7,7 @@ Turns Meteosat-9 images (night AND day) into a small fog map of North India ever
 Meteosat-9 (EUMETSAT, every 15 min)
    │  run.py, every 30 min, day and night (GitHub Actions: .github/workflows/fog_satellite.yml)
    ▼
-download newest scan (.nat, whole Earth) → keep 0.6 + 1.6 + 3.9 + 10.8 µm over 72–89°E, 23–33°N (0.05° grid)
+download newest scan (.nat, whole Earth) → keep 0.6 + 1.6 + 3.9 + 10.8 + 12.0 µm over 72–89°E, 23–33°N (0.05° grid)
    ▼
 fogmask.py  per pixel: fog / clear / unknown  →  km to nearest fog  →  fog PATCHES tracked vs the previous scene
    ▼
@@ -29,23 +29,34 @@ region west→east in ~70 min, so one scene can be half night, half day):
 | −3° … +8° (dawn / dusk) | unknown (neither method trustworthy) |
 | ≥ +8° | **day** test below (visible 0.6 µm + 1.6 µm) |
 
-### Night
+### Night (Night Microphysics logic)
+
+Same physics as EUMETSAT's **Night Microphysics RGB** (the fog product shown by
+Meteologix): fog/low stratus is the whitish blob that **stands out from the
+clear ground around it** in T10.8 − T3.9 (BTD), not a fixed BTD value.
 
 | Pixel test | Class |
 |---|---|
 | T10.8 < 255 K (cold high cloud on top) | unknown |
-| T10.8 − T3.9 > per-scene threshold | **fog / low stratus** |
+| T10.8 − T12.0 > 3 K (thin ice cloud, split window) | unknown |
+| BTD > max(3.75 K, local clear ground + 2 K) **and** T10.8 ≥ 268 K | **fog / low stratus** |
+| BTD stands out but T10.8 < 268 K (cloud deck above the ground) | unknown |
 | otherwise | clear |
 
-**Threshold = valley of each scene's BTD histogram** (clear-land hump vs fog
-hump), clamped to 3.75–5.0 K, fallback 4.25 K. Then isolated specks are removed
-and small holes filled. A fixed 2.5 K marked 56% of the region as fog on the
-first real test (west Rajasthan desert reads 3.2–4.1 K even when clear).
+**Local clear ground** = 25th percentile of 3×3-pixel block means in a ~300 km
+window, capped at the scene median + 0.5 K (so the middle of a fog sheet bigger
+than the window cannot become its own "background"). Specks are removed and
+small holes filled as before.
 
-First real test (Meteosat-9, 2025-01-03 22:00 UTC / 03:30 IST): thresholds
-4.62 / 4.38 / 4.38 K, fog share 25%, ~20 patches. Satellite fog at Delhi and
-Lucknow (both airports reported 0 m visibility), clear at Jaipur (~2 km).
-One night only - validate across many nights vs METAR before trusting.
+Why: on 12 Dec 2026 18:15 IST the clear land peaked at 3.5–4.5 K BTD, so the old
+fixed 4.25 K (the "per-scene valley" never triggered) marked ~32% of North India
+as fog. With the local-background rule the same scene gives ~2.6%: the
+Chandpur–Amroha streak (BTD 6.7 K), a streak north of Ludhiana and patches
+toward Etah — matching Meteologix's Night Microphysics image — while Delhi,
+Agra, the Punjab plains and Rajasthan (4.2–4.8 K) stay clear.
+
+Known limit: a fog sheet covering more than half of the night part of the
+region would push the scene median up too; validate against METAR on big fog nights.
 
 ### Day
 

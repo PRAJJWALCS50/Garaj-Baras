@@ -18,23 +18,34 @@ EUMETSAT_COLLECTION = "EO:EUM:DAT:MSG:HRSEVIRI-IODC"
 SATPY_READER = "seviri_l1b_native"
 CH_039 = "IR_039"   # 3.9 um  (fog droplets look colder here at night)
 CH_108 = "IR_108"   # 10.8 um (cloud-top / surface temperature)
+CH_120 = "IR_120"   # 12.0 um (split window: thin ice cloud shows T10.8 >> T12.0)
 CH_VIS06 = "VIS006" # 0.6 um visible reflectance (daytime: fog is bright white)
 CH_NIR16 = "IR_016" # 1.6 um reflectance (daytime: water cloud bright, snow dark)
 SEARCH_BACK_MIN = 50          # look for the newest scan in the last N minutes
 RESAMPLE_RADIUS_M = 10_000
 
 # ── Night-time fog test (per pixel) ─────────────────────────────────────────
-# Fog / low stratus at night: T10.8 - T3.9 above a threshold, and the cloud top
-# is warm (near the ground). Cold tops = high cloud = we cannot see below.
+# Fog / low stratus at night: T10.8 - T3.9 (BTD) clearly ABOVE the clear ground
+# around it, with a warm (near-ground) top. This is the same physics as EUMETSAT's
+# "Night Microphysics" RGB (the fog product Meteologix shows): there fog is the
+# whitish/aqua blob standing out from magenta clear land, not a fixed BTD value.
 #
-# The threshold is found PER SCENE: the BTD histogram of a fog night has two humps
-# (clear land ~2 K, fog ~5.5 K on 3-4 Jan 2025); the valley between them is the
-# cut-off. Clear-night background shifts with humidity and ground (west Rajasthan
-# desert reads 3.2-4.1 K even when clear), so a fixed 2.5 K marked half the
-# region as fog. If no valley is found, BTD_FOG_K is used.
-BTD_FOG_K = 4.25              # fallback (valley on the 3-4 Jan 2025 test night)
-BTD_SEARCH_K = (3.25, 5.25)   # look for the valley in this range
-BTD_CLAMP_K = (3.75, 5.0)     # never use a threshold outside this range
+# Why not a fixed threshold: the clear-land BTD level moves from night to night and
+# place to place (12 Dec 2026, 18:15 IST: clear land peaked at 3.5-4.5 K, so a fixed
+# 4.25 K marked half of North India as fog; the 3-4 Jan 2025 night had clear ~2 K).
+#   background = low percentile of BTD in a ~300 km window (clear ground, even when
+#                fog covers a lot of the window)
+#   fog        = BTD > max(BTD_MIN_K, background + BTD_ABOVE_BG_K)  AND  T10.8 >= T108_LOW_CLOUD_K
+#   BTD high but colder top -> a cloud deck above the ground -> "unknown"
+BTD_ABOVE_BG_K = 2.0          # fog must stand out this much above the local clear ground
+BTD_MIN_K = 3.75              # never call fog below this BTD
+BTD_BG_PERCENTILE = 25        # clear-ground level = this percentile of the window
+BTD_BG_BLOCK = 3              # background computed on 3x3-pixel blocks (~15 km) ...
+BTD_BG_WINDOW = 21            # ... in a 21x21-block window (~300 km)
+BTD_BG_FALLBACK_K = 2.25      # background where the window has no usable pixels
+BTD_BG_CAP_MARGIN_K = 0.5     # background never above scene median + this: inside a fog sheet
+                              # bigger than the window the local level would be fog itself
+SPLIT_CIRRUS_K = 3.0          # T10.8 - T12.0 above this = thin ice cloud on top -> "unknown"
 CLEAN_MIN_NEIGHBOURS = 3      # fog pixel with fewer fog neighbours (of 8) -> noise, removed
 FILL_MIN_NEIGHBOURS = 6       # clear pixel with this many fog neighbours -> hole, filled
 T108_HIGH_CLOUD_K = 255.0     # colder than this -> "unknown" (blind)

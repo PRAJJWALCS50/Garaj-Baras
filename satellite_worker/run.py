@@ -3,8 +3,9 @@ Satellite fog worker - one run = one scene.
 
 Every ~30 min (GitHub Actions, see .github/workflows/fog_satellite.yml):
   1. find the newest Meteosat-9 scan; already processed? -> stop
-  2. download it, keep 0.6 / 1.6 / 3.9 / 10.8 um over North India
-  3. fog map: night pixels -> 3.9/10.8 um BTD test, day pixels -> visible test,
+  2. download it, keep 0.6 / 1.6 / 3.9 / 10.8 / 12.0 um over North India
+  3. fog map: night pixels -> BTD (10.8-3.9 um) above the local clear ground
+     (Night Microphysics logic), day pixels -> visible test,
      dawn/dusk -> unknown
   4. fog map + distance-to-fog + fog patches tracked against the previous
      scene (born / tracked / merged / split, growth and drift per patch)
@@ -52,7 +53,9 @@ def manifest_base(now):
         "satellite": "Meteosat-9 IODC (SEVIRI)",
         "grid": C.GRID,
         "classes": {"clear": C.CLEAR, "fog": C.FOG, "unknown": C.UNKNOWN},
-        "thresholds": {"btd_fog_k_fallback": C.BTD_FOG_K, "btd_method": "per-scene histogram valley",
+        "thresholds": {"btd_method": "local clear-ground background + above_bg (Night Microphysics logic)",
+                       "btd_above_bg_k": C.BTD_ABOVE_BG_K, "btd_min_k": C.BTD_MIN_K,
+                       "split_cirrus_k": C.SPLIT_CIRRUS_K,
                        "t108_high_cloud_k": C.T108_HIGH_CLOUD_K,
                        "sun_elev_night_deg": C.SUN_ELEV_NIGHT_DEG,
                        "sun_elev_day_deg": C.SUN_ELEV_DAY_DEG,
@@ -106,7 +109,7 @@ def process(args):
 
     # 4. products
     fog, thr_info = F.classify(t039, t108, F.sun_elevation(t, lats, lons), return_info=True,
-                               vis06=g.get("vis06"), nir16=g.get("nir16"))
+                               vis06=g.get("vis06"), nir16=g.get("nir16"), t120=g.get("t120"))
     dist = F.distance_km(fog)
     labels, props = F.label_patches(fog, lats, lons)
     prev = sorted((s for s in old if parse_iso(s["time"]) < t), key=lambda s: s["time"], reverse=True)
