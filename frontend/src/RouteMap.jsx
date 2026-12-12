@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import { useT, tr } from './i18n'
 import { FOG_COLORS, fogZones } from './fog'
 import { baseTiles } from './mapTiles'
+import FogFramesOverlay, { FogFrameBadge } from './FogFramesOverlay'
 
 // Localize a backend rain-intensity label for display.
 function rainLabelTr(label) {
@@ -200,6 +201,7 @@ export default function RouteMap({
   fogAlert = false,   // fog risk on the route: badge on the Fog tab while Rain is shown
   rainAlert = false,  // rain on the route: badge on the Rain tab while Fog is shown
   height = '320px', // non-nav map height
+  apiBase = null,   // when set: Fog view loops the last 3 satellite fog pictures over the map
 }) {
   const t = useT()
   const [mapRef, setMapRef] = useState(null)
@@ -209,6 +211,7 @@ export default function RouteMap({
   const mode = weatherMode || ownMode
   const showRain = mode !== 'fog'
   const showFog = mode === 'fog'
+  const [fogFrame, setFogFrame] = useState(null)
   function pickMode(next) {
     setActiveStop(null)
     setActiveSeg?.(null)
@@ -483,6 +486,9 @@ export default function RouteMap({
         shiftKeyRotate={false}
       >
         <TileLayer {...baseTiles(navMode ? 'nav' : 'route')} />
+        {showFog && !navMode && apiBase && (
+          <FogFramesOverlay apiBase={apiBase} routeCoords={routeCoords} onFrame={setFogFrame} />
+        )}
 
         {Array.isArray(routeCoords) && routeCoords.length > 0 && (
           <>
@@ -611,6 +617,7 @@ export default function RouteMap({
           </Popup>
         )}
       </MapContainer>
+      {showFog && !navMode && <FogFrameBadge frame={fogFrame} />}
 
       {/* Journey chip: what stopped the car */}
       {showRain && activeStop && (

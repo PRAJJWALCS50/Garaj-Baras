@@ -300,3 +300,58 @@ def fog_scene(lat, lon):
         "summary": _summary(slots, now_pt),
     })
     return out
+
+
+ROUTE_FRAMES_MAX = 3
+ROUTE_PAD_DEG = 0.35          # margin around the route box
+ROUTE_MAX_CELLS = 260_000     # refuse silly boxes (whole-region box is ~68k cells)
+
+
+def route_frames(lat_min, lat_max, lon_min, lon_max, n=ROUTE_FRAMES_MAX):
+    """
+    Last n satellite fog maps (oldest first) cropped to a route's bounding box,
+    for the looping fog overlay on the route map. Cells: 0 clear, 1 fog, 2 unknown.
+    bounds = outer pixel edges [[south, west], [north, east]] for a Leaflet imageOverlay.
+    """
+    meta = FS.status()
+    m = FS._state["manifest"] or {}
+    scene = FS._state["scene"]
+    grid = m.get("grid")
+    out = {"state": meta["state"], "frames": [], "bounds": None, "w": 0, "h": 0}
+    if not grid or scene is None:
+        return out
+    n = max(1, min(int(n), HISTORY_FRAMES))
+    res = grid["res"]
+    shape = scene["fog"].shape
+    lat0, lat1 = sorted((float(lat_min), float(lat_max)))
+    lon0, lon1 = sorted((float(lon_min), float(lon_max)))
+    lat0, lat1, lon0, lon1 = lat0 - ROUTE_PAD_DEG, lat1 + ROUTE_PAD_DEG, lon0 - ROUTE_PAD_DEG, lon1 + ROUTE_PAD_DEG
+    r0 = max(0, int(math.floor((grid["lat_max"] - lat1) / res)))
+    r1 = min(shape[0], int(math.ceil((grid["lat_max"] - lat0) / res)) + 1)
+    c0 = max(0, int(math.floor((lon0 - grid["lon_min"]) / res)))
+    c1 = min(shape[1], int(math.ceil((lon1 - grid["lon_min"]) / res)) + 1)
+    if r1 <= r0 or c1 <= c0:
+        out["state"] = "outside"
+        return out
+    if (r1 - r0) * (c1 - c0) > ROUTE_MAX_CELLS:
+        out["state"] = "too_big"
+        return out
+    t_new = FS._parse_time(meta["scene_time"])
+    now = datetime.now(timezone.utc)
+    for k in range(n - 1, -1, -1):
+        t = t_new - timedelta(minutes=SCENE_STEP_MIN * k)
+        fog = scene["fog"] if k == 0 else _history_fog(_scene_path(t))
+        if fog is None:
+            continue
+        out["frames"].append({
+            "time": t.strftime("%Y-%m-%dT%H:%MZ"),
+            "time_ist": t.astimezone(IST).strftime("%H:%M"),
+            "age_min": round((now - t).total_seconds() / 60),
+            "fog": _b64(fog[r0:r1, c0:c1]),
+        })
+    out.update({
+        "w": c1 - c0, "h": r1 - r0,
+        "bounds": [[round(grid["lat_max"] - (r1 - 1) * res - res / 2, 4), round(grid["lon_min"] + c0 * res - res / 2, 4)],
+                   [round(grid["lat_max"] - r0 * res + res / 2, 4), round(grid["lon_min"] + (c1 - 1) * res + res / 2, 4)]],
+    })
+    return out

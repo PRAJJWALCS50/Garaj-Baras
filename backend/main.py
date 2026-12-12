@@ -2952,6 +2952,17 @@ def fog_satellite_route(payload: PredictWaypointsRequest):
         return {"scene": {"state": "no_data", "error": str(e)}, "points": []}
 
 
+@app.get("/fog/satellite/frames")
+def fog_satellite_frames(lat_min: float, lat_max: float, lon_min: float, lon_max: float, n: int = 3):
+    """Last n satellite fog maps cropped to a route's box, for the looping fog
+    overlay on the route map. Never fails the caller."""
+    try:
+        return fog_nowcast.route_frames(lat_min, lat_max, lon_min, lon_max, n)
+    except Exception as e:
+        traceback.print_exc()
+        return {"state": "no_data", "error": str(e), "frames": [], "bounds": None, "w": 0, "h": 0}
+
+
 @app.get("/nowcast/fog_scene")
 def nowcast_fog_scene(lat: float, lon: float):
     """Fog nowcast for one place (Nowcast tab, fog section): recent satellite fog

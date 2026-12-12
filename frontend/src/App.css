@@ -4117,3 +4117,27 @@ button.nav-chip { cursor: pointer; }
 .nc-switch__btn--fog.is-on { background: rgba(203, 213, 225, 0.16); border-color: rgba(229, 231, 235, 0.6); color: #F9FAFB; }
 .nc-switch__btn:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; }
 .nc-switch + .nc-section { margin-top: 12px; }
+
+/* Route map, Fog view: looping satellite fog pictures */
+.fog-frames-overlay { image-rendering: auto; filter: blur(1.5px); }
+.fog-frame-badge {
+  position: absolute;
+  left: 12px;
+  bottom: 30px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 231, 235, 0.35);
+  background: rgba(10, 16, 32, 0.85);
+  color: #F3F4F6;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.fog-frame-badge__dots { display: inline-flex; gap: 3px; }
+.fog-frame-badge__dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(229, 231, 235, 0.3); }
+.fog-frame-badge__dots i.is-on { background: #F3F4F6; }
+.fog-frame-badge__latest { font-size: 10px; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.06em; }

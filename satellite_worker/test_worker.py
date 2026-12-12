@@ -492,3 +492,18 @@ def test_fog_nowcast_scene_and_slots(nowcast):
 
     out = fog_nowcast.fog_scene(19.07, 72.88)                # Mumbai: outside the grid
     assert out["in_region"] is False and not out["history"]
+
+
+def test_route_fog_frames(nowcast):
+    """Route map overlay: last 3 fog maps cropped to the route box, georeferenced."""
+    fog_nowcast, _ = nowcast
+    import base64
+    r = fog_nowcast.route_frames(28.6, 28.9, 77.2, 78.8)       # Delhi -> Moradabad
+    assert r["state"] == "ok" and len(r["frames"]) == 3
+    assert [f["time_ist"] for f in r["frames"]] == sorted(f["time_ist"] for f in r["frames"])
+    assert all(len(base64.b64decode(f["fog"])) == r["w"] * r["h"] for f in r["frames"])
+    (s, w), (n, e) = r["bounds"]
+    assert s < 28.6 - 0.3 and n > 28.9 + 0.3 and w < 77.2 - 0.3 and e > 78.8 + 0.3
+    newest = np.frombuffer(base64.b64decode(r["frames"][-1]["fog"]), np.uint8).reshape(r["h"], r["w"])
+    assert (newest == C.FOG).any()                              # the Garhmukteshwar blanket is inside
+    assert fog_nowcast.route_frames(19.0, 19.2, 72.8, 73.0)["state"] == "outside"
