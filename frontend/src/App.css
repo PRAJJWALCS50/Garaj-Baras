@@ -4119,7 +4119,7 @@ button.nav-chip { cursor: pointer; }
 .nc-switch + .nc-section { margin-top: 12px; }
 
 /* Route map, Fog view: looping satellite fog pictures */
-.fog-frames-overlay { image-rendering: auto; filter: blur(1.5px); }
+.fog-frames-overlay { image-rendering: auto; }
 .fog-frame-badge {
   position: absolute;
   left: 12px;

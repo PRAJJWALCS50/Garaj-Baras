@@ -1,7 +1,7 @@
 // Route map, Fog view: loops the last 3 Meteosat fog pictures over the map
 // (GET /fog/satellite/frames for the route's box). Fog = grey-white haze,
 // "hidden by higher cloud" = faint purple, clear = transparent.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMap } from 'react-leaflet'
 import L from './leafletSetup'
 import { useT } from './i18n'
@@ -9,45 +9,58 @@ import { useT } from './i18n'
 const FRAME_MS = 900
 const LAST_HOLD_MS = 1800
 
-function frameUrl(b64, w, h) {
+const UP = 4   // pre-soften on a 4x canvas (no CSS blur: it leaves tile seams on phones)
+
+async function decode(b64, enc) {
   const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  if (enc !== 'zlib') return bytes
+  const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+  return new Uint8Array(await new Response(ds).arrayBuffer())
+}
+
+function frameUrl(cells, w, h) {
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   const g = c.getContext('2d')
   const img = g.createImageData(w, h)
   for (let i = 0; i < w * h; i++) {
-    const v = bin.charCodeAt(i)
+    const v = cells[i]
     if (v === 1) { img.data[i * 4] = 236; img.data[i * 4 + 1] = 238; img.data[i * 4 + 2] = 242; img.data[i * 4 + 3] = 175 }
     else if (v === 2) { img.data[i * 4] = 124; img.data[i * 4 + 1] = 108; img.data[i * 4 + 2] = 170; img.data[i * 4 + 3] = 45 }
   }
   g.putImageData(img, 0, 0)
-  return c.toDataURL('image/png')
+  const big = document.createElement('canvas')
+  big.width = w * UP; big.height = h * UP
+  const bg = big.getContext('2d')
+  bg.imageSmoothingEnabled = true
+  bg.imageSmoothingQuality = 'high'
+  bg.filter = `blur(${UP * 0.6}px)`
+  bg.drawImage(c, 0, 0, big.width, big.height)
+  return big.toDataURL('image/png')
 }
 
-export default function FogFramesOverlay({ apiBase, routeCoords, onFrame }) {
+export default function FogFramesOverlay({ apiBase, onFrame }) {
   const map = useMap()
   const [data, setData] = useState(null)
   const layerRef = useRef(null)
 
-  const box = useMemo(() => {
-    if (!Array.isArray(routeCoords) || !routeCoords.length) return null
-    let a = 90, b = -90, c = 180, d = -180
-    for (const [lat, lon] of routeCoords) { a = Math.min(a, lat); b = Math.max(b, lat); c = Math.min(c, lon); d = Math.max(d, lon) }
-    return { lat_min: a.toFixed(3), lat_max: b.toFixed(3), lon_min: c.toFixed(3), lon_max: d.toFixed(3) }
-  }, [routeCoords])
-
+  // Whole North India grid (compressed), so the fog fills the map at any zoom.
   useEffect(() => {
-    if (!box || !apiBase) return undefined
+    if (!apiBase) return undefined
     let alive = true
-    fetch(`${apiBase}/fog/satellite/frames?${new URLSearchParams({ ...box, n: 3 })}`)
+    fetch(`${apiBase}/fog/satellite/frames?whole=true&n=3`)
       .then((r) => r.json())
-      .then((j) => {
+      .then(async (j) => {
         if (!alive || !j?.frames?.length || !j.bounds) return
-        setData({ bounds: j.bounds, frames: j.frames.map((f) => ({ ...f, url: frameUrl(f.fog, j.w, j.h) })) })
+        const frames = []
+        for (const f of j.frames) frames.push({ ...f, url: frameUrl(await decode(f.fog, j.enc), j.w, j.h) })
+        if (alive) setData({ bounds: j.bounds, frames })
       })
       .catch(() => {})
     return () => { alive = false }
-  }, [box, apiBase])
+  }, [apiBase])
 
   useEffect(() => {
     if (!data) return undefined

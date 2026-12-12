@@ -487,7 +487,7 @@ export default function RouteMap({
       >
         <TileLayer {...baseTiles(navMode ? 'nav' : 'route')} />
         {showFog && !navMode && apiBase && (
-          <FogFramesOverlay apiBase={apiBase} routeCoords={routeCoords} onFrame={setFogFrame} />
+          <FogFramesOverlay apiBase={apiBase} onFrame={setFogFrame} />
         )}
 
         {Array.isArray(routeCoords) && routeCoords.length > 0 && (
