@@ -777,7 +777,7 @@ Single-page React app, all UI in **App.jsx** (~1900 lines), three tabs
   screen is off. The nav map shows a direction arrow with follow mode (pan
   pauses on drag; Re-center button). Note: RouteMap gets its Leaflet map via
   `ref={setMapRef}` — react-leaflet v5 has no `whenCreated`.
-- **Nowcast tab has two separate sections:** 🌧 **Rain** (radar, below) and, under it, 🌫 **Fog** (`FogNowcast.jsx` → `/nowcast/fog_scene`): fog slots now/+30/+60/+90/+120 (fog | likely | possible | clear | unknown, with reason: seen now / patch approaching / forming nearby / ECMWF forecast) and `FogScenePlayer` — replays the observed satellite fog frames, then projects each tracked patch (grow/shrink about its centroid + drift), the same rule the slots use. Fog is grey-white, never a rain colour.
+- **Nowcast tab has a Rain | Fog switch (rain by default, one section shown at a time; the fog scene loads in parallel with the radar scan):** 🌧 **Rain** (radar) and 🌫 **Fog** (`FogNowcast.jsx` → `/nowcast/fog_scene`): fog slots now/+30/+60/+90/+120 (fog | likely | possible | clear | unknown, with reason: seen now / patch approaching / forming nearby / ECMWF forecast) and `FogScenePlayer` — replays the observed satellite fog frames, then projects each tracked patch (grow/shrink about its centroid + drift), the same rule the slots use. Fog is grey-white, never a rain colour.
 - **Nowcast tab:** location search or geolocation → `NowcastSlots` (8 slot
   cards with probability bars), `RadarScenePlayer` (canvas player over
   `/nowcast/radar_scene`; `ForecastRadarPlayer` remains as unused fallback),

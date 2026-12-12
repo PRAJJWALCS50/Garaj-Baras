@@ -4090,3 +4090,30 @@ button.nav-chip { cursor: pointer; }
 .fog-stage .rsp-canvas { background: #08101f; }
 .fog-slot .nc-slot__prob { color: #E5E7EB; }
 .fog-slot .nc-slot__prob--clear { color: #64748B; }
+
+/* Nowcast: Rain | Fog switch (one section at a time) */
+.nc-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(10, 16, 32, 0.7);
+}
+.nc-switch__btn {
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.55);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.nc-switch__btn--rain.is-on { background: rgba(14, 165, 233, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #E0F2FE; }
+.nc-switch__btn--fog.is-on { background: rgba(203, 213, 225, 0.16); border-color: rgba(229, 231, 235, 0.6); color: #F9FAFB; }
+.nc-switch__btn:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; }
+.nc-switch + .nc-section { margin-top: 12px; }

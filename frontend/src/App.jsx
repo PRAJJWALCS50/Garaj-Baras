@@ -1657,6 +1657,7 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
   const [radarDown, setRadarDown] = useState(false)
   const [forecastGif, setForecastGif] = useState(null)  // { url, loading }
   const [fogReq, setFogReq] = useState(null)            // { lat, lon, requestId } for the fog section
+  const [ncView, setNcView] = useState('rain')          // 'rain' | 'fog' - one section shown at a time
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMsg, setRefreshMsg] = useState('')      // one-shot "new frame" / "already latest"
   const [cooldownLeft, setCooldownLeft] = useState(0)   // seconds until button re-enables
@@ -1723,7 +1724,8 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
     setNcLoading(true)
     setNcResult(null)
     setForecastGif(null)
-    setFogReq(null)
+    setFogReq({ lat: ncLat, lon: ncLon, requestId: Date.now() })   // fog loads in parallel with the radar scan
+    setNcView('rain')
     setRefreshMsg('')
     setNcScanStatus(t('Scanning radar…', 'रडार स्कैन हो रहा है…'))
     try {
@@ -1734,7 +1736,6 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
         (msg) => setNcScanStatus(msg),
       )
       setNcResult(res.data)
-      setFogReq({ lat: ncLat, lon: ncLon, requestId: Date.now() })
       if (res.data?.in_radar_bounds) {
         setForecastGif({ lat: ncLat, lon: ncLon, requestId: Date.now() })
       }
@@ -1948,8 +1949,28 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
 
       {ncResult && !ncLoading && (
         <div className="nc-results">
+          {/* Rain | Fog switch - one section at a time, rain by default */}
+          <div className="nc-switch" role="tablist" aria-label={t('Nowcast type', 'पूर्वानुमान प्रकार')}>
+            {[
+              { id: 'rain', icon: '🌧', label: t('Rain', 'बारिश') },
+              { id: 'fog', icon: '🌫', label: t('Fog', 'कोहरा') },
+            ].map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="tab"
+                aria-selected={ncView === o.id}
+                className={`nc-switch__btn nc-switch__btn--${o.id}${ncView === o.id ? ' is-on' : ''}`}
+                onClick={() => setNcView(o.id)}
+              >
+                <span aria-hidden>{o.icon}</span> {o.label}
+              </button>
+            ))}
+          </div>
+
           {/* ── RAIN section (radar) ── */}
-          <section className="nc-section nc-section--rain" aria-label={t('Rain nowcast', 'बारिश पूर्वानुमान')}>
+          <section className="nc-section nc-section--rain" aria-label={t('Rain nowcast', 'बारिश पूर्वानुमान')}
+            style={{ display: ncView === 'rain' ? '' : 'none' }}>
           <div className="nc-section__head">
             <span className="nc-section__title"><span aria-hidden>🌧</span> {t('Rain · next 2 hours', 'बारिश · अगले 2 घंटे')}</span>
             <span className="nc-section__meta">{t('IMD radar', 'IMD रडार')}</span>
@@ -2003,9 +2024,11 @@ function NowcastPage({ userLoc, activeTab, onChangeTab, onPickSaved, pendingLoc,
           )}
           </section>
 
-          {/* ── FOG section (satellite) - separate, below rain ── */}
+          {/* ── FOG section (satellite) - shown when the Fog button is on; kept mounted so switching is instant ── */}
           {fogReq && (
-            <FogNowcastSection lat={fogReq.lat} lon={fogReq.lon} requestId={fogReq.requestId} apiBase={API_BASE} />
+            <div style={{ display: ncView === 'fog' ? '' : 'none' }}>
+              <FogNowcastSection lat={fogReq.lat} lon={fogReq.lon} requestId={fogReq.requestId} apiBase={API_BASE} />
+            </div>
           )}
         </div>
       )}
