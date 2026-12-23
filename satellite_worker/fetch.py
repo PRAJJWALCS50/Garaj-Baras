@@ -12,11 +12,15 @@ User Portal username + password -> OAuth2 token. Environment variables:
 """
 import os
 import shutil
+import time
 import zipfile
+from http.client import IncompleteRead
 from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
+import requests
+from urllib3 import exceptions as ue
 
 import config as C
 
@@ -72,6 +76,111 @@ def scan_time(product):
     return _start(product)
 
 
+class IncompleteDownload(IOError):
+    """A stream ended early or returned an invalid byte range."""
+
+
+DOWNLOAD_ATTEMPTS = 3
+DOWNLOAD_BACKOFF_S = 5
+DOWNLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def _causes(exc):
+    while exc is not None:
+        yield exc
+        exc = exc.__cause__
+
+
+def _http_status(exc):
+    # EUMDAC wraps HTTPError in ProductError; do not retry bad credentials.
+    for error in _causes(exc):
+        response = getattr(error, "response", None)
+        if response is not None:
+            return getattr(response, "status_code", None)
+        info = getattr(error, "extra_info", None) or {}
+        if "status" in info:
+            return info["status"]
+    return None
+
+
+def _retryable(exc):
+    status = _http_status(exc)
+    if status is not None:
+        return status in (408, 429, 500, 502, 503, 504)
+    transient = (
+        IncompleteDownload, IncompleteRead, EOFError, ConnectionError, TimeoutError,
+        ue.ProtocolError, ue.ReadTimeoutError, ue.ConnectTimeoutError, ue.IncompleteRead,
+        requests.exceptions.ConnectionError, requests.exceptions.Timeout,
+        requests.exceptions.ChunkedEncodingError, requests.exceptions.ContentDecodingError,
+    )
+    return any(isinstance(error, transient) for error in _causes(exc))
+
+
+def _download(product, target: Path, entry=None):
+    """Fetch a complete immutable scan, resuming an interrupted byte stream.
+
+    EUMDAC's open(chunk=(start, end)) uses an HTTP Range request. Only append
+    when the server returns the exact requested Content-Range; a server that
+    ignores Range and responds 200 is treated as a fresh full download.
+    A .part file can never be mistaken for a completed satellite scene.
+    """
+    partial = target.with_name(target.name + ".part")
+    total = None
+    partial.unlink(missing_ok=True)
+    try:
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            offset = partial.stat().st_size if partial.exists() else 0
+            if total is None or not 0 < offset < total:
+                offset = 0
+                partial.unlink(missing_ok=True)
+            kwargs = {"custom_headers": {"Accept-Encoding": "identity"}}
+            if entry is not None:
+                kwargs["entry"] = entry
+            if offset:
+                kwargs["chunk"] = (offset, total)
+            try:
+                with product.open(**kwargs) as src:
+                    status = getattr(src, "status", 200)
+                    headers = getattr(src, "headers", {})
+                    identity = headers.get("Content-Encoding", "identity").lower() in ("", "identity")
+                    if status == 206 and offset:
+                        expected = f"bytes {offset}-{total - 1}/{total}"
+                        if not identity or headers.get("Content-Range") != expected:
+                            total = None  # next attempt must restart from zero
+                            raise IncompleteDownload("invalid resume Content-Range")
+                        mode = "ab"
+                    elif status == 200:
+                        # Range unsupported, or this is the first full request.
+                        mode = "wb"
+                        length = headers.get("Content-Length")
+                        total = int(length) if identity and length and length.isdigit() else None
+                    else:
+                        total = None
+                        raise IncompleteDownload(f"unexpected download status {status}")
+
+                    with partial.open(mode) as dst:
+                        shutil.copyfileobj(src, dst, length=DOWNLOAD_CHUNK_BYTES)
+                    size = partial.stat().st_size
+                    if size == 0 or (total is not None and size != total):
+                        raise IncompleteDownload(f"received {size} of {total} bytes")
+                partial.replace(target)
+                return target
+            except Exception as exc:
+                # Some entry endpoints reject Range instead of ignoring it.
+                restart = bool(offset and _http_status(exc) in (400, 416))
+                if restart:
+                    total = None
+                if attempt == DOWNLOAD_ATTEMPTS or not (restart or _retryable(exc)):
+                    raise
+                saved = partial.stat().st_size if partial.exists() else 0
+                print(f"[fog-worker] download attempt {attempt}/{DOWNLOAD_ATTEMPTS} "
+                      f"failed ({type(exc).__name__}); {saved / 1e6:.1f} MB received, "
+                      "retrying", flush=True)
+                time.sleep(DOWNLOAD_BACKOFF_S * attempt)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def download_native(product, workdir: Path) -> Path:
     """Fetch only the .nat entry when the API allows it, else the zip."""
     try:
@@ -79,18 +188,17 @@ def download_native(product, workdir: Path) -> Path:
     except Exception:
         nat = []
     if nat:
-        target = workdir / Path(nat[0]).name
-        with product.open(entry=nat[0]) as src, open(target, "wb") as dst:
-            shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
-        return target
-    zpath = workdir / "product.zip"
-    with product.open() as src, open(zpath, "wb") as dst:
-        shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
+        return _download(product, workdir / Path(nat[0]).name, entry=nat[0])
+
+    zpath = _download(product, workdir / "product.zip")
+    # Extract only the wanted entry using its basename, not arbitrary paths.
     with zipfile.ZipFile(zpath) as z:
         name = next(n for n in z.namelist() if n.lower().endswith(".nat"))
-        z.extract(name, workdir)
+        target = workdir / Path(name).name
+        with z.open(name) as src, target.open("wb") as dst:
+            shutil.copyfileobj(src, dst, length=DOWNLOAD_CHUNK_BYTES)
     zpath.unlink()
-    return workdir / name
+    return target
 
 
 def area_definition(grid=C.GRID):

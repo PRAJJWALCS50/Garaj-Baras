@@ -545,7 +545,11 @@ previous scene by pixel overlap (born / tracked / merged / split / untracked,
 persistent ids, growth = equivalent-radius change, drift = centre movement; new
 and split patches get no speed; tracking restarts when the day-pixel share jumps >0.2 at dawn/dusk), and uploads `scenes/<time>.npz` (~100–300 KB:
 fog map, distance, patch-id map, patch table) + `latest.json` to the public
-Supabase Storage bucket `fog-satellite`. Daytime scenes also store the sun-corrected visible reflectance (`vis06`).
+Supabase Storage bucket `fog-satellite`. The 271 MB native transfer uses
+bounded retries with validated HTTP byte-range resume (or restarts if Range
+is unsupported); incomplete downloads never replace the last good scene.
+The satellite workflow allows up to 28 minutes and runs offline recovery
+tests before ingestion. Daytime scenes also store the sun-corrected visible reflectance (`vis06`).
 
 `fog_satellite.py` re-checks `latest.json` at most every 2 min and keeps only the
 newest scene in memory (~0.5 MB, fits the 512 MB budget). Per waypoint it reads a
