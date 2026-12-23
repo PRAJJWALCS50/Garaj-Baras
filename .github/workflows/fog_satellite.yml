@@ -27,7 +27,7 @@ concurrency:
 jobs:
   scene:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,8 +38,11 @@ jobs:
           cache: pip
           cache-dependency-path: satellite_worker/requirements.txt
       - run: pip install -r satellite_worker/requirements.txt
+      - name: Test satellite download recovery
+        run: python -m unittest discover -s satellite_worker -p test_fetch.py
       - name: Process newest scene
         env:
+          REQUESTED_TIME: ${{ github.event.inputs.time }}
           EUMETSAT_USERNAME: ${{ secrets.EUMETSAT_USERNAME }}
           EUMETSAT_PASSWORD: ${{ secrets.EUMETSAT_PASSWORD }}
           EUMETSAT_KEY: ${{ secrets.EUMETSAT_KEY }}
@@ -47,8 +50,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          if [ -n "${{ github.event.inputs.time }}" ]; then
-            python satellite_worker/run.py --time "${{ github.event.inputs.time }}" --force
+          if [ -n "$REQUESTED_TIME" ]; then
+            python satellite_worker/run.py --time "$REQUESTED_TIME" --force
           else
             python satellite_worker/run.py
           fi

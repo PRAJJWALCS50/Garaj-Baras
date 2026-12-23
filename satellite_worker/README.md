@@ -131,6 +131,15 @@ EUMETSAT_USERNAME=... EUMETSAT_PASSWORD=... \
 python -m pytest satellite_worker/test_worker.py -q
 ```
 
+The native scene is around 271 MB. Interrupted downloads (including urllib3
+`IncompleteRead` / `ProtocolError`) are retried up to three attempts with short
+backoff, resuming the existing partial file when EUMETSAT honors the exact byte
+range. If the server ignores/rejects Range, the worker restarts the transfer.
+The partial file is never passed to Satpy; a failed download leaves the last
+published scene untouched. GitHub Actions allows 28 minutes for the job and
+runs offline download-recovery tests before processing.
+Run those tests locally with `python -m unittest discover -s satellite_worker -p test_fetch.py`.
+
 Production needs 4 GitHub repo secrets: `EUMETSAT_USERNAME`, `EUMETSAT_PASSWORD`,
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the bucket from
 `supabase_setup.sql`. Without the secrets, scheduled runs exit with
